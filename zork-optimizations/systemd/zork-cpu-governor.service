@@ -9,9 +9,8 @@ RemainAfterExit=yes
 # Set the scaling governor on every online CPU.
 # Liquorix usually already runs the right governor; this is a fallback
 # for systems where tuned / cpupower are not available.
-ExecStart=/bin/sh -c 'echo performance > /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null || true'
-ExecStart=/bin/sh -c 'echo 100 > /sys/devices/system/cpu/intel_pstate/max_perf_pct 2>/dev/null || true'
-ExecStart=/bin/sh -c 'echo 1 > /sys/devices/system/cpu/intel_pstate/min_perf_pct 2>/dev/null || true'
+# Use a helper script so all redirections stay inside sh -c.
+ExecStart=/bin/sh -c 'for c in /sys/devices/system/cpu/cpu[0-9]*; do echo performance > "$c/cpufreq/scaling_governor" 2>/dev/null || true; done; echo 100 > /sys/devices/system/cpu/intel_pstate/max_perf_pct 2>/dev/null; echo 1 > /sys/devices/system/cpu/intel_pstate/min_perf_pct 2>/dev/null; true'
 
 [Install]
 WantedBy=multi-user.target
