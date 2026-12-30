@@ -38,8 +38,10 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
+          # `launchpad-publish` não existe no Ubuntu — o utilitário
+          # correto é dput, usando o .dsc/diff já gerados pelo script.
           sudo apt-get install -y --no-install-recommends \
-            debhelper launchpad-publish \
+            debhelper dh-make dput \
             python3-launchpadlib gpg
 
       - name: Build kernel debs
@@ -55,7 +57,13 @@ jobs:
       - name: Merge all debs into one dir
         run: |
           mkdir -p build/ppa
-          cp build/kernel/*.deb build/debs/*.deb build/ppa/
+          # cp falha se algum dos dois dirs estiver vazio; use globs tolerantes
+          cp build/kernel/*.deb build/ppa/ 2>/dev/null || true
+          cp build/debs/*.deb  build/ppa/ 2>/dev/null || true
+          if [ -z "$(ls -A build/ppa)" ]; then
+            echo "ERROR: nenhum .deb foi gerado para o PPA" >&2
+            exit 1
+          fi
           ls -lh build/ppa/
 
       - name: Publish to PPA

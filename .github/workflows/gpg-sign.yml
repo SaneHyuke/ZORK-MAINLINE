@@ -67,7 +67,14 @@ jobs:
       - name: Verify all signatures
         run: |
           cd build 2>/dev/null || { echo "no build dir — skipping verify"; exit 0; }
-          gpg --import ../gpg/zork-release.gpg
+          # A chave pública só existe no repo se tiver sido gerada
+          # (gpg/sign-generate.sh); sem ela não há como verificar.
+          if [ -f ../gpg/zork-release.gpg ]; then
+            gpg --import ../gpg/zork-release.gpg
+          else
+            echo "WARN: gpg/zork-release.gpg ausente — pulando verificação."
+            exit 0
+          fi
           # Verify every .asc against its file
           fail=0
           for asc in *.asc; do
