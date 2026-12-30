@@ -106,7 +106,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: "ZORK-MAINLINE ${{ github.ref_name }}"
           body: |
-            ## ZORK-MAINLINE — ${{ needs.build.outputs.version }}
+            ## ZORK-MAINLINE — ${{ github.ref_name }}
 
             - **Base**: Ubuntu 26.10 "Questing"
             - **Kernel**: Liquorix 7.3-2
