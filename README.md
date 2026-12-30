@@ -20,8 +20,9 @@ ZORK-MAINLINE é uma distribuição *rolling*-flavored (releases pontuais) com f
 | [`kernel/`](./kernel/) | Pacotes `.deb` e `DEBIAN/changelog` do Liquorix 7.3-2 |
 | [`zork-optimizations/`](./zork-optimizations/) | Units systemd, tuned profile, KWinrc, power profiles |
 | [`website/`](./website/) | Site oficial (GitHub Pages) |
+| [`ppa/`](./ppa/) | PPA Launchpad `p:zork-mainline` — publicação e instalação |
 | [`build/`](./build/) | `zork-builder.sh` — constrói o ISO via debootstrap+subiquity |
-| [`.github/workflows/`](./.github/workflows/) | CI: build ISO, site, release automática |
+| [`.github/workflows/`](./.github/workflows/) | CI: build ISO, site, release automática, PPA |
 
 ## Requisitos para construir o ISO
 
@@ -34,8 +35,8 @@ ZORK-MAINLINE é uma distribuição *rolling*-flavored (releases pontuais) com f
 
 - [x] Identidade visual + logo
 - [x] Pacotes e estrutura do repositório
+- [x] PPA `p:zork-mainline/questing`
 - [ ] ISO `zork-26.10-desktop-amd64.iso` (em construção via workflows)
-- [ ] PPA público para o kernel
 - [ ] Imagens live para VMs (QEMU/UTM/VirtualBox)
 
 ## Licença

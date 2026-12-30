@@ -1,0 +1,67 @@
+# ZORK-MAINLINE — GitHub Actions: PPA publish
+#
+# Publishes the built ZORK .deb packages to the Launchpad PPA
+# p:zork-mainline (questing pocket).
+#
+# Triggered by:
+#   - tag `zork-*` (after the ISO build completes)
+#   - manual `workflow_dispatch`
+#
+# Required repository secrets:
+#   LP_USER — Launchpad username
+#   LP_PASS — Launchpad API password (generate at launchpad.net →
+#             User → API Credentials → Add credential)
+
+name: ppa-publish
+
+on:
+  push:
+    tags:
+      - 'zork-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ppa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            debhelper launchpad-publish \
+            python3-launchpadlib gpg
+
+      - name: Build kernel debs
+        run: |
+          chmod +x kernel/build-liquorix.sh
+          ./kernel/build-liquorix.sh build/kernel
+
+      - name: Build metapackage debs
+        run: |
+          chmod +x installer/build-debs.sh
+          ./installer/build-debs.sh build/debs
+
+      - name: Merge all debs into one dir
+        run: |
+          mkdir -p build/ppa
+          cp build/kernel/*.deb build/debs/*.deb build/ppa/
+          ls -lh build/ppa/
+
+      - name: Publish to PPA
+        env:
+          LP_USER: ${{ secrets.LP_USER }}
+          LP_PASS: ${{ secrets.LP_PASS }}
+        run: |
+          chmod +x ppa/push-release.sh
+          ./ppa/push-release.sh build/ppa/
