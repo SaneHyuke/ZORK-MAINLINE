@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    ZORK-MAINLINE logo
+    Concept: a geometric "Z" fused with a circuit trace,
+    set on a dark slate disc. The accent color is the
+    ZORK teal-green (#2ee6a8), used on the "O" ring and
+    the circuit node. Designed to remain legible at 16px.
+  -->
+  <defs>
+    <linearGradient id="zorkBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#111c2e"/>
+    </linearGradient>
+    <linearGradient id="zorkTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2ee6a8"/>
+      <stop offset="100%" stop-color="#14b8f0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background disc -->
+  <circle cx="256" cy="256" r="240" fill="url(#zorkBg)"/>
+  <circle cx="256" cy="256" r="240" fill="none" stroke="#1e293b" stroke-width="3"/>
+
+  <!-- Outer decorative ring (the "O" of ZORK) -->
+  <circle cx="256" cy="256" r="204" fill="none"
+          stroke="url(#zorkTeal)" stroke-width="6"
+          stroke-dasharray="12 20" opacity="0.55"/>
+
+  <!-- Circuit trace: three angular lines radiating from the Z -->
+  <g stroke="#334155" stroke-width="4" fill="none" stroke-linecap="round">
+    <polyline points="96,176 176,176 208,208"/>
+    <polyline points="96,336 176,336 208,304"/>
+    <polyline points="416,176 336,176 304,208"/>
+    <polyline points="416,336 336,336 304,304"/>
+  </g>
+
+  <!-- Node accents -->
+  <g fill="url(#zorkTeal)">
+    <circle cx="96"  cy="176" r="8"/>
+    <circle cx="96"  cy="336" r="8"/>
+    <circle cx="416" cy="176" r="8"/>
+    <circle cx="416" cy="336" r="8"/>
+  </g>
+
+  <!-- The "Z" letterform, thick and centered -->
+  <g fill="url(#zorkTeal)">
+    <!-- top bar -->
+    <rect x="150" y="150" width="212" height="46" rx="8"/>
+    <!-- diagonal stroke -->
+    <polygon points="150,196 362,196 362,316 150,316"/>
+    <polygon points="150,196 232,196 362,316 280,316" fill="#0b1220"/>
+    <!-- bottom bar -->
+    <rect x="150" y="316" width="212" height="46" rx="8"/>
+  </g>
+
+  <!-- ZORK wordmark (bottom) -->
+  <text x="256" y="432" text-anchor="middle"
+        font-family="'JetBrains Mono','Inter',monospace"
+        font-size="64" font-weight="700" letter-spacing="14"
+        fill="#e2e8f0">ZORK</text>
+
+  <!-- MAINLINE subtitle (smaller) -->
+  <text x="256" y="470" text-anchor="middle"
+        font-family="'JetBrains Mono','Inter',monospace"
+        font-size="22" font-weight="400" letter-spacing="6"
+        fill="#64748b">MAINLINE</text>
+</svg>

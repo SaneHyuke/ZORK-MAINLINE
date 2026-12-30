@@ -1,0 +1,16 @@
+Package: zork-desktop
+Priority: optional
+Section: zork
+Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
+Architecture: all
+Version: 26.10.0
+Depends:
+  zork-minimal,
+  spectacle,
+  kwallet-pgsql,
+  plasma-pa,
+  plasma-workspace-widgets
+Description: ZORK-MAINLINE full desktop
+ Complete ZORK-MAINLINE desktop:
+ KDE Plasma 6.8 + Liquorix 7.3-2 + ZORK optimizations
+ + ZORK-themed subiquity installer.

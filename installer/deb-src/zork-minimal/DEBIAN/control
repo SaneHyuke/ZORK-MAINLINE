@@ -1,0 +1,23 @@
+Package: zork-minimal
+Priority: required
+Section: zork
+Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
+Architecture: amd64
+Version: 26.10.0
+Depends:
+  plasma-desktop,
+  plasma-workspace,
+  kwin,
+  kwin-wayland,
+  dolphin,
+  konsole,
+  kate,
+  systemsettings,
+  plasma-discover,
+  kscreen,
+  powerdevil,
+  zork-optimizations
+Description: ZORK-MAINLINE minimal system
+ Minimal ZORK-MAINLINE:
+ KDE Plasma 6.8 with ZORK optimizations.
+ The Liquorix kernel is installed separately as `linux-liquorix`.

@@ -1,0 +1,21 @@
+Package: zork-optimizations
+Priority: optional
+Section: zork
+Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
+Architecture: amd64
+Version: 26.10.0
+Depends:
+  tuned,
+  systemd,
+  kwin,
+  powerdevil
+Description: ZORK-MAINLINE performance and power optimizations
+ Ships the `zork` tuned profiles, systemd CPU governor
+ services and ZORK KDE Plasma 6.8 defaults
+ (KWin effects, powerdevil profile, color palette).
+ Installs:
+  - /usr/share/tuned/zork-performance
+  - /usr/share/tuned/zork-balanced
+  - /usr/share/zork/zork-kde.sh
+  - /etc/sysctl.d/99-zork.conf
+  - /etc/systemd/system/zork-cpu-governor.service

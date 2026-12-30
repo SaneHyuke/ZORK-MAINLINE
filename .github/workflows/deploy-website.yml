@@ -1,0 +1,56 @@
+# ZORK-MAINLINE — GitHub Actions: Deploy website (GitHub Pages)
+#
+# Deploys the static site in ./website/ to GitHub Pages
+# on every push to main. Also regenerates logo PNGs.
+
+name: deploy-website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'logo/**'
+      - '.github/workflows/deploy-website.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build logo PNGs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin imagemagick
+          chmod +x logo/build.sh
+          ./logo/build.sh
+          # Move generated PNGs into the website
+          mkdir -p website/images
+          cp logo/dist/*.png website/images/ || true
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

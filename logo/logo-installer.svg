@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    ZORK-MAINLINE installer logo (square, no disc)
+    Intended for: subiquity / ubiquity / grub2-theme
+    Keep the same teal accent so it is recognisable across
+    the boot menu, the installer and the live session.
+  -->
+  <defs>
+    <linearGradient id="zTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2ee6a8"/>
+      <stop offset="100%" stop-color="#14b8f0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="48" fill="#0b1220"/>
+
+  <!-- Angular Z built from two thick parallelograms -->
+  <g fill="url(#zTeal)">
+    <polygon points="128,128 384,128 384,188 324,188 188,324 248,324 248,384 128,384 128,324 188,324 324,188 264,188"/>
+  </g>
+
+  <!-- Node dots -->
+  <g fill="#2ee6a8" opacity="0.85">
+    <circle cx="104" cy="104" r="10"/>
+    <circle cx="408" cy="104" r="10"/>
+    <circle cx="104" cy="408" r="10"/>
+    <circle cx="408" cy="408" r="10"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="256" y="472" text-anchor="middle"
+        font-family="'JetBrains Mono','Inter',monospace"
+        font-size="52" font-weight="700" letter-spacing="10"
+        fill="#e2e8f0">ZORK</text>
+</svg>

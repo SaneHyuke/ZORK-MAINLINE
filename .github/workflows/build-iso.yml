@@ -1,0 +1,118 @@
+# ZORK-MAINLINE — GitHub Actions: Build ISO
+#
+# Triggered manually (workflow_dispatch) on the main branch.
+# Produces the desktop ISO + VM qcow2, attaches checksums, and
+# uploads everything as release assets on a matching tag.
+#
+# NOTE: A full ISO build needs >20GB disk and ~2h of CPU time.
+# This workflow uses the `ubuntu-24.04` runner plus a large
+# ephemeral disk. For production, consider self-hosted runners.
+
+name: build-iso
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "ZORK release version (e.g. 26.10.0)"
+        required: true
+        default: "26.10.0"
+  push:
+    tags:
+      - 'zork-*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      ZORK_VERSION: ${{ github.event.inputs.version || '26.10.0' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap genisoimage xorriso squashfs-tools \
+            dosfstools e2fsprogs libelf-dev bc flex bison \
+            libssl-dev liblz4-dev libzstd-dev elfutils \
+            git make gcc
+
+      - name: Build Liquorix 7.3-2 kernel debs
+        run: |
+          chmod +x kernel/build-liquorix.sh
+          ./kernel/build-liquorix.sh build/kernel
+
+      - name: Build ZORK metapackage debs
+        run: |
+          chmod +x installer/build-debs.sh
+          ./installer/build-debs.sh build/debs
+
+      - name: Build ZORK desktop ISO
+        run: |
+          chmod +x build/zork-builder.sh
+          ./build/zork-builder.sh build/dist
+
+      - name: Compute SHA256
+        run: |
+          cd build/dist
+          sha256sum *.iso > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zork-iso-${{ env.ZORK_VERSION }}
+          path: |
+            build/dist/zork-26.10-desktop-amd64.iso
+            build/dist/SHA256SUMS
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/zork-')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download ISO artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: zork-iso-${{ needs.build.outputs.version || '26.10.0' }}
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "ZORK-MAINLINE ${{ needs.build.outputs.version || github.ref_name }}"
+          body: |
+            ## ZORK-MAINLINE — ${{ needs.build.outputs.version }}
+
+            - **Base**: Ubuntu 26.10 "Questing"
+            - **Kernel**: Liquorix 7.3-2
+            - **Desktop**: KDE Plasma 6.8
+            - **Optimizations**: tuned profiles, CPU governor, sysctls, KWin effects
+
+            Verify the ISO:
+            ```bash
+            sha256sum -c SHA256SUMS
+            ```
+
+          files: |
+            release-assets/zork-26.10-desktop-amd64.iso
+            release-assets/SHA256SUMS
+          draft: false
+          prerelease: false
