@@ -49,18 +49,12 @@ jobs:
 
       - name: Baixar Kernel Liquorix (Binários)
         run: |
-          # 1. Configurar repositório Liquorix
-          curl -s 'https://liquorix.net/linux-liquorix.pub' | gpg --dearmor | sudo tee /usr/share/keyrings/liquorix-archive-keyring.gpg > /dev/null
-          echo "deb [signed-by=/usr/share/keyrings/liquorix-archive-keyring.gpg] https://liquorix.net/debian noble main" | sudo tee /etc/apt/sources.list.d/liquorix.list
-          sudo apt-get update
-          
-          # 2. Criar diretório de build e baixar pacotes
           mkdir -p build/kernel
-          sudo apt-get install -y --download-only linux-image-liquorix-amd64 linux-headers-liquorix-amd64
-          
-          # 3. Mover para a pasta de build
-          cp /var/cache/apt/archives/linux-image-liquorix-*.deb build/kernel/
-          cp /var/cache/apt/archives/linux-headers-liquorix-*.deb build/kernel/
+          # Baixa os pacotes diretamente do servidor do Liquorix
+          # Usando a versão 7.3-2 como base.
+          curl -L -o build/kernel/linux-image-liquorix-amd64.deb https://liquorix.net/debian/pool/main/l/linux-liquorix/linux-image-liquorix-amd64_7.3-2.1~noble_amd64.deb
+          curl -L -o build/kernel/linux-headers-liquorix-amd64.deb https://liquorix.net/debian/pool/main/l/linux-liquorix/linux-headers-liquorix-amd64_7.3-2.1~noble_amd64.deb
+
 
       - name: Build ZORK metapackage debs
         run: |
