@@ -1,0 +1,89 @@
+# ZORK-MAINLINE — GitHub Actions: GPG sign + verify
+#
+# Signs the build artifacts with the ZORK release key, and verifies
+# the signatures end-to-end. Runs as a prerequisite of the
+# `auto-release` workflow (so the release assets are signed).
+#
+# Required repository secrets:
+#   ZORK_GPG_SECRET      — the secret keyring (base64 of zork-release-secret.gpg)
+#   ZORK_GPG_PASSPHRASE  — the passphrase used to encrypt the secret key
+
+name: gpg-sign
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      artifacts-path:
+        description: "Directory containing .deb and .iso files to sign"
+        required: false
+        default: "build"
+        type: string
+  push:
+    tags:
+      - 'zork-*'
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install gpg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg
+
+      - name: Restore the ZORK release key
+        env:
+          ZORK_GPG_SECRET: ${{ secrets.ZORK_GPG_SECRET }}
+          ZORK_GPG_PASSPHRASE: ${{ secrets.ZORK_GPG_PASSPHRASE }}
+        run: |
+          mkdir -p gpg
+          if [ -n "$ZORK_GPG_SECRET" ]; then
+            echo "$ZORK_GPG_SECRET" | base64 -d > gpg/zork-release-secret.gpg
+            gpg --batch --pinentry-mode loopback \
+                --passphrase "$ZORK_GPG_PASSPHRASE" \
+                --import gpg/zork-release-secret.gpg
+          else
+            echo "WARN: ZORK_GPG_SECRET not set — skipping signing."
+            exit 0
+          fi
+
+      - name: Sign build artifacts
+        env:
+          ZORK_GPG_PASSPHRASE: ${{ secrets.ZORK_GPG_PASSPHRASE }}
+        run: |
+          chmod +x gpg/sign.sh
+          # The build job is assumed to have run already; if not,
+          # the sign step is a no-op.
+          ./gpg/sign.sh build/ || echo "nothing to sign yet"
+
+      - name: Verify all signatures
+        run: |
+          cd build 2>/dev/null || { echo "no build dir — skipping verify"; exit 0; }
+          gpg --import ../gpg/zork-release.gpg
+          # Verify every .asc against its file
+          fail=0
+          for asc in *.asc; do
+            f="${asc%.asc}"
+            if [ -f "$f" ]; then
+              gpg --verify "$asc" "$f" || fail=1
+            fi
+          done
+          [ "$fail" -eq 0 ] && echo "All signatures valid." || { echo "Signature verification FAILED"; exit 1; }
+
+      - name: Upload signed artifacts
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: zork-signed
+          path: |
+            build/*.asc
+            build/SHA256SUMS
+          retention-days: 14

@@ -22,5 +22,9 @@ kernel/.work/
 .vscode/
 .idea/
 
+# GPG secret keys (the public zork-release.gpg and .fpr are committed;
+# the secret key is kept offline or in CI secrets)
+gpg/zork-release-secret.gpg
+
 # Chroot
 chroot/
