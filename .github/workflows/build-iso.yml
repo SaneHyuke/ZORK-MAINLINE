@@ -47,10 +47,20 @@ jobs:
             libssl-dev liblz4-dev libzstd-dev elfutils \
             git make gcc
 
-      - name: Build Liquorix 7.3-2 kernel debs
+      - name: Baixar Kernel Liquorix (Binários)
         run: |
-          chmod +x kernel/build-liquorix.sh
-          ./kernel/build-liquorix.sh build/kernel
+          # 1. Configurar repositório Liquorix
+          curl -s 'https://liquorix.net/linux-liquorix.pub' | gpg --dearmor | sudo tee /usr/share/keyrings/liquorix-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/liquorix-archive-keyring.gpg] https://liquorix.net/debian noble main" | sudo tee /etc/apt/sources.list.d/liquorix.list
+          sudo apt-get update
+          
+          # 2. Criar diretório de build e baixar pacotes
+          mkdir -p build/kernel
+          sudo apt-get install -y --download-only linux-image-liquorix-amd64 linux-headers-liquorix-amd64
+          
+          # 3. Mover para a pasta de build
+          cp /var/cache/apt/archives/linux-image-liquorix-*.deb build/kernel/
+          cp /var/cache/apt/archives/linux-headers-liquorix-*.deb build/kernel/
 
       - name: Build ZORK metapackage debs
         run: |
@@ -90,14 +100,14 @@ jobs:
       - name: Download ISO artifact
         uses: actions/download-artifact@v4
         with:
-          name: zork-iso-${{ needs.build.outputs.version || '26.10.0' }}
+          name: zork-iso-${{ vars.ZORK_VERSION || '26.10.0' }}
           path: release-assets
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: "ZORK-MAINLINE ${{ needs.build.outputs.version || github.ref_name }}"
+          name: "ZORK-MAINLINE ${{ github.ref_name }}"
           body: |
             ## ZORK-MAINLINE — ${{ needs.build.outputs.version }}
 
