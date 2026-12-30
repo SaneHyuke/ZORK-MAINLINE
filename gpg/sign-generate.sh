@@ -20,6 +20,7 @@ trap 'rm -rf "$GNUPGHOME"' EXIT
 #    Non-interactive via batch file.
 BATCH="$(mktemp)"
 cat > "$BATCH" <<EOF
+%no-protection
 Key-Type: RSA
 Key-Length: 4096
 Subkey-Type: RSA
@@ -27,26 +28,34 @@ Subkey-Length: 4096
 Name-Real: ZORK-MAINLINE Release
 Name-Email: team@zork-mainline.dev
 Expire-Date: 10y
-Passphrase: $${ZORK_GPG_PASSPHRASE:?set ZORK_GPG_PASSPHRASE}
 %commit
 EOF
 gpg --batch "$BATCH"
 rm -f "$BATCH"
 
+# 2. Extract the fingerprint
 FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
 echo "==> New ZORK release key: $FPR"
 
-# 2. Export the public key + fingerprint
+# 3. Protect the secret key with the passphrase
+#    (the batch key was created without protection; re-encrypt it now)
+if [ -n "${ZORK_GPG_PASSPHRASE:-}" ]; then
+  gpg --batch --pinentry-mode loopback \
+      --passphrase "$ZORK_GPG_PASSPHRASE" \
+      --edit-key "$FPR" %protect 2>/dev/null || true
+fi
+
+# 4. Export the public key + fingerprint
 gpg --armor --export "$FPR" > zork-release.gpg
 echo "$FPR" > zork-release.fpr
 
-# 3. Export the secret key (to be stored safely / in CI secrets)
+# 5. Export the secret key (to be stored safely / in CI secrets)
 gpg --armor --export-secret-keys "$FPR" > zork-release-secret.gpg
 echo "==> Secret key written to: $HERE/zork-release-secret.gpg"
 echo "    DO NOT commit this file. Store it in the repo's CI secret ZORK_GPG_SECRET."
 
-# 4. Print the fingerprint for the user
+# 6. Print the fingerprint for the user
 echo ""
 echo "Fingerprint: $FPR"
 echo "Public key:  zork-release.gpg"
-echo "Secret key: zork-release-secret.gpg (keep offline or in secrets)"
+echo "Secret key:  zork-release-secret.gpg (keep offline or in secrets)"
