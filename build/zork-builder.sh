@@ -67,17 +67,28 @@ xorriso -osirrox on -indev "$BASE_ISO" -extract / "$WORK/iso"
 
 mkdir -p "$WORK/rootfs"
 # Extract the squashfs root filesystem
+# Ubuntu 26.10 uses casper/minimal.squashfs; older bases use filesystem.squashfs.
 SQUASH_PATH=""
-for cand in "$WORK/iso/casper" "$WORK/iso/live" "$WORK/iso"; do
-  if [ -f "$cand/filesystem.squashfs" ]; then
-    SQUASH_PATH="$cand/filesystem.squashfs"
+for cand in \
+  "$WORK/iso/casper/filesystem.squashfs" \
+  "$WORK/iso/casper/minimal.squashfs" \
+  "$WORK/iso/live/filesystem.squashfs" \
+  "$WORK/iso/filesystem.squashfs"; do
+  if [ -f "$cand" ]; then
+    SQUASH_PATH="$cand"
     break
   fi
 done
 if [ -z "$SQUASH_PATH" ]; then
-  echo "ERROR: filesystem.squashfs not found in the base ISO" >&2
+  SQUASH_PATH="$(find "$WORK/iso" -maxdepth 3 -name '*.squashfs' -print -quit)"
+fi
+if [ -z "$SQUASH_PATH" ]; then
+  echo "ERROR: no squashfs root filesystem found in the base ISO" >&2
   exit 1
 fi
+SQUASH_REL="${SQUASH_PATH#"$WORK/iso/"}"
+SQUASH_SIZE_FILE="${SQUASH_PATH%.squashfs}.size"
+echo "    Root filesystem: ${SQUASH_REL}"
 
 unsquashfs -d "$WORK/rootfs" "$SQUASH_PATH"
 echo "    Unpacked $(du -sh "$WORK/rootfs" | cut -f1) of root filesystem"
@@ -133,8 +144,11 @@ done
 # 4. Re-pack the squashfs
 # ----------------------------------------------------------------
 echo "==> [4/6] Repacking the root filesystem"
-mksquashfs "$WORK/rootfs" "$WORK/iso/casper/filesystem.squashfs" -comp zstd
-echo "    New squashfs: $(du -h "$WORK/iso/casper/filesystem.squashfs" | cut -f1)"
+mksquashfs "$WORK/rootfs" "$WORK/iso/$SQUASH_REL" -comp zstd
+echo "    New squashfs: $(du -h "$WORK/iso/$SQUASH_REL" | cut -f1)"
+if [ -f "$SQUASH_SIZE_FILE" ]; then
+  stat -c %s "$WORK/iso/$SQUASH_REL" > "$SQUASH_SIZE_FILE"
+fi
 
 # ----------------------------------------------------------------
 # 5. Add ZORK logo and GRUB entries to the ISO
@@ -162,7 +176,11 @@ if [ -f "$WORK/iso/boot/grub/i386-pc/eltorito.img" ]; then
   BOOT_ARGS+=(-b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table)
 fi
 if [ -f "$WORK/iso/EFI/boot/bootx64.efi" ]; then
-  BOOT_ARGS+=(-eltorito-alt-boot -e EFI/boot/bootx64.efi -no-emul-boot)
+  if [ "${#BOOT_ARGS[@]}" -eq 0 ]; then
+    BOOT_ARGS+=(-b EFI/boot/bootx64.efi -no-emul-boot)
+  else
+    BOOT_ARGS+=(-eltorito-alt-boot -e EFI/boot/bootx64.efi -no-emul-boot)
+  fi
 fi
 
 # Hybrid ISO (bootable on BIOS and UEFI)
