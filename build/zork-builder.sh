@@ -136,6 +136,10 @@ chroot "$WORK/rootfs" /bin/bash -c '
   apt-get install -y -f 2>&1
   # Apply ZORK branding
   /zork/installer/installer-branding.sh
+  # Drop installer caches so the repacked squashfs stays below the
+  # 4 GiB ISO9660 single-file limit
+  apt-get clean
+  rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /zork /tmp/*
 '
 echo "    chroot: done"
 
