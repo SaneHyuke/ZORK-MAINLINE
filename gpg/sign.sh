@@ -19,21 +19,16 @@ FPR_FILE="$ROOT/gpg/zork-release.fpr"
 if [ -f "$FPR_FILE" ]; then
   SIGN_KEY="$(head -n1 "$FPR_FILE")"
 else
-  SIGN_KEY="team@zork-mainline.dev"
+  # Use the first secret key already imported into the keyring
+  SIGN_KEY="$(gpg --batch --list-secret-keys --with-colons \
+    | awk -F: '$1 == "fpr" { print $10; exit }')"
+fi
+if [ -z "$SIGN_KEY" ]; then
+  echo "ERROR: no signing key in the GPG keyring (import ZORK_GPG_SECRET first)" >&2
+  exit 1
 fi
 
-# Batch file for non-interactive signing in CI
-BATCH_FILE="$(mktemp)"
-cat > "$BATCH_FILE" <<EOF
-%no-autorun
-allow-loopback-pinentry
-pinentry-mode loopback
-passphrase \$ZORK_GPG_PASSPHRASE
-EOF
-export GNUPGHOME
-
 echo "==> Signing artifacts in $DIR with key $SIGN_KEY"
-trap 'rm -f "$BATCH_FILE"' EXIT
 
 sign() {
   local f="$1"

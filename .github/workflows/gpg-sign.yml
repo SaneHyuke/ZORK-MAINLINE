@@ -1,10 +1,13 @@
 # ZORK-MAINLINE — GitHub Actions: GPG sign + verify
 #
-# Signs the build artifacts with the ZORK release key, and verifies
-# the signatures end-to-end. Runs as a prerequisite of the
-# `auto-release` workflow (so the release assets are signed).
+# Signs build artifacts with the ZORK release key and verifies the
+# detached signatures end-to-end.
 #
-# Required repository secrets:
+# When ZORK_GPG_SECRET is not configured, signing is skipped cleanly
+# (the workflow succeeds with a warning instead of failing on a missing
+# public keyring).
+#
+# Required repository secrets (to actually sign):
 #   ZORK_GPG_SECRET      — the secret keyring (base64 of zork-release-secret.gpg)
 #   ZORK_GPG_PASSPHRASE  — the passphrase used to encrypt the secret key
 
@@ -12,6 +15,10 @@ name: gpg-sign
 
 on:
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Run ID whose zork-debs / zork-iso-* artifacts should be signed"
+        required: false
   workflow_call:
     inputs:
       artifacts-path:
@@ -19,12 +26,18 @@ on:
         required: false
         default: "build"
         type: string
+      source_run_id:
+        description: "Run ID whose artifacts should be downloaded and signed"
+        required: false
+        default: ""
+        type: string
   push:
     tags:
       - 'zork-*'
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sign:
@@ -40,50 +53,73 @@ jobs:
           sudo apt-get install -y gnupg
 
       - name: Restore the ZORK release key
+        id: key
         env:
           ZORK_GPG_SECRET: ${{ secrets.ZORK_GPG_SECRET }}
           ZORK_GPG_PASSPHRASE: ${{ secrets.ZORK_GPG_PASSPHRASE }}
         run: |
-          mkdir -p gpg
-          if [ -n "$ZORK_GPG_SECRET" ]; then
-            echo "$ZORK_GPG_SECRET" | base64 -d > gpg/zork-release-secret.gpg
-            gpg --batch --pinentry-mode loopback \
-                --passphrase "$ZORK_GPG_PASSPHRASE" \
-                --import gpg/zork-release-secret.gpg
-          else
-            echo "WARN: ZORK_GPG_SECRET not set — skipping signing."
+          if [ -z "${ZORK_GPG_SECRET:-}" ]; then
+            echo "::warning::ZORK_GPG_SECRET is not configured — skipping signing."
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          mkdir -p "$RUNNER_TEMP/zork-gpg"
+          echo "$ZORK_GPG_SECRET" | base64 -d > "$RUNNER_TEMP/zork-gpg/zork-release-secret.gpg"
+          gpg --batch --pinentry-mode loopback \
+              --passphrase "$ZORK_GPG_PASSPHRASE" \
+              --import "$RUNNER_TEMP/zork-gpg/zork-release-secret.gpg"
+          echo "has_key=true" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch artifacts to sign
+        if: steps.key.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '' }}
+          ARTIFACTS_PATH: ${{ inputs.artifacts-path || 'build' }}
+        run: |
+          mkdir -p "$ARTIFACTS_PATH"
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            gh run download "$SOURCE_RUN_ID" \
+              --repo "$GITHUB_REPOSITORY" -D "$ARTIFACTS_PATH"
+          fi
+          find "$ARTIFACTS_PATH" -type f \( -name '*.deb' -o -name '*.iso' -o -name 'SHA256SUMS' \) -print
 
       - name: Sign build artifacts
+        if: steps.key.outputs.has_key == 'true'
         env:
           ZORK_GPG_PASSPHRASE: ${{ secrets.ZORK_GPG_PASSPHRASE }}
+          ARTIFACTS_PATH: ${{ inputs.artifacts-path || 'build' }}
         run: |
           chmod +x gpg/sign.sh
-          # The build job is assumed to have run already; if not,
-          # the sign step is a no-op.
-          ./gpg/sign.sh build/ || echo "nothing to sign yet"
+          ./gpg/sign.sh "$ARTIFACTS_PATH"
 
       - name: Verify all signatures
+        if: steps.key.outputs.has_key == 'true'
+        env:
+          ARTIFACTS_PATH: ${{ inputs.artifacts-path || 'build' }}
         run: |
-          cd build 2>/dev/null || { echo "no build dir — skipping verify"; exit 0; }
-          gpg --import ../gpg/zork-release.gpg
-          # Verify every .asc against its file
+          cd "$ARTIFACTS_PATH"
           fail=0
-          for asc in *.asc; do
+          count=0
+          while IFS= read -r -d '' asc; do
             f="${asc%.asc}"
-            if [ -f "$f" ]; then
-              gpg --verify "$asc" "$f" || fail=1
-            fi
-          done
-          [ "$fail" -eq 0 ] && echo "All signatures valid." || { echo "Signature verification FAILED"; exit 1; }
+            [ -f "$f" ] || continue
+            gpg --verify "$asc" "$f" || fail=1
+            count=$((count + 1))
+          done < <(find . -type f -name '*.asc' -print0)
+          if [ "$count" -eq 0 ] || [ "$fail" -ne 0 ]; then
+            echo "ERROR: signature verification FAILED ($count signatures checked)" >&2
+            exit 1
+          fi
+          echo "All $count signatures valid."
 
       - name: Upload signed artifacts
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: steps.key.outputs.has_key == 'true' && !cancelled()
         with:
           name: zork-signed
           path: |
-            build/*.asc
+            build/**/*.asc
             build/SHA256SUMS
+          if-no-files-found: warn
           retention-days: 14

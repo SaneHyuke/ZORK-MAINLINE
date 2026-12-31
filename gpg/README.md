@@ -50,7 +50,12 @@ usa os segredos:
 - `ZORK_GPG_PASSPHRASE` — passphrase da key
 
 O job restaura a key, importa para `gpg-agent` e roda
-`gpg/sign.sh`.
+`gpg/sign.sh`. Sem `ZORK_GPG_SECRET`, o workflow emite um aviso
+e pula a assinatura (sem falhar por falta de keyring público).
+
+Para assinar os artefatos de um run anterior, dispare
+`gpg-sign` informando `source_run_id` — o job baixa os artifacts
+desse run, assina e verifica cada `.asc` (recursivamente).
 
 ## Verificação pelo usuário final
 
