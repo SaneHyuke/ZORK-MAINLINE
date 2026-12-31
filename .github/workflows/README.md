@@ -48,7 +48,7 @@ Configuração no repositório (Settings → Secrets and variables → Actions):
 
 | Nome | Tipo | Descrição |
 |---|---|---|
-| `RCLONE_CONFIG` | Secret | `base64` do `rclone.conf` (R2, B2, S3, SFTP/SourceForge, etc.) |
+| `RCLONE_CONFIG` | Secret | Conteúdo do `rclone.conf` em texto puro (INI), sem base64 (R2, B2, S3, SFTP/SourceForge, etc.) |
 | `RCLONE_REMOTE` | Variable | Nome do remote no `rclone.conf` (ex.: `r2`, `b2`, `sourceforge`) |
 | `RCLONE_PATH` | Variable | Caminho no remote (ex.: `zork-mainline/26.10`) |
 | `ISO_PUBLIC_URL` | Variable | URL pública do ISO (ex.: `https://downloads.zork-mainline.dev/zork-26.10-desktop-amd64.iso`) |

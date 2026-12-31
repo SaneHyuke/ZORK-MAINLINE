@@ -112,18 +112,18 @@ jobs:
 
       - name: Publish ISO to external storage
         env:
-          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG }}
+          RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
           RCLONE_REMOTE: ${{ vars.RCLONE_REMOTE }}
           RCLONE_PATH: ${{ vars.RCLONE_PATH }}
         run: |
-          if [ -z "$RCLONE_CONFIG_B64" ] || [ -z "$RCLONE_REMOTE" ]; then
+          if [ -z "$RCLONE_CONFIG" ] || [ -z "$RCLONE_REMOTE" ]; then
             echo "::warning::External ISO mirror not configured (RCLONE_CONFIG / RCLONE_REMOTE) — skipping upload."
             exit 0
           fi
           sudo apt-get update
           sudo apt-get install -y rclone
           mkdir -p "$HOME/.config/rclone"
-          echo "$RCLONE_CONFIG_B64" | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          printf '%s\n' "$RCLONE_CONFIG" > "$HOME/.config/rclone/rclone.conf"
           chmod 600 "$HOME/.config/rclone/rclone.conf"
           rclone copyto release-assets/zork-26.10-desktop-amd64.iso \
             "${RCLONE_REMOTE}/${RCLONE_PATH}/zork-26.10-desktop-amd64.iso" --transfers=1
