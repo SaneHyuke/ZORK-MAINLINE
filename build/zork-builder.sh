@@ -32,6 +32,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 OUT="${1:-$ROOT/build/dist}"
+case "$OUT" in
+  /*) ;;
+  *) OUT="$(pwd)/$OUT" ;;
+esac
 WORK="$(mktemp -d /tmp/zork-build-XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 
