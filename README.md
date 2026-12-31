@@ -1,46 +1,60 @@
 # ZORK-MAINLINE
 
-> **Distribuição Linux otimizada para desktop KDE e jogos, baseada em Ubuntu 26.10 "Questing", com kernel Liquorix 7.3-2 e KDE Plasma 6.8.**
+Distribuição desktop baseada no Ubuntu 26.10 Stonking, com KDE Plasma, Calamares e identidade visual ZORK-MAINLINE.
 
-ZORK-MAINLINE é uma distribuição *rolling*-flavored (releases pontuais) com foco em:
+## Identidade e inicialização
 
-- 🐧 Base **Ubuntu 26.10 (codinome `questing`)**
-- ⚡ Kernel **Liquorix 7.3-2** (latência baixa, foco em jogos/áudio)
-- 🎨 Ambiente **KDE Plasma 6.8**
-- 🚀 Otimizações de **CPU governor**, **power profile**, **KWin effects** e **I/O scheduler**
-- 🔧 Instalador **subiquity** com branding ZORK
-- 🌐 Site oficial publicado via GitHub Pages
+- A base é a edição KDE do Ubuntu 26.10, que já fornece Plasma, SDDM e Calamares.
+- O menu GRUB oferece a sessão live, gráficos seguros, teste de compatibilidade ACPI e diagnóstico.
+- O tema inclui papel de parede, cores Plasma, tela de login, splash Plymouth e imagens do Calamares.
+- A sessão live inicia no Plasma e oferece o atalho **Instalar ZORK-MAINLINE**.
+- O Calamares mantém a sequência de instalação e particionamento da base KDE, com a marca ZORK.
 
-## Estrutura do repositório
+Erros `ACPI BIOS Error` podem vir das tabelas de firmware da máquina. O boot padrão mantém ACPI ativo. A opção de compatibilidade testa `acpi_osi=Linux` e a opção de diagnóstico mostra as mensagens do kernel. Uma correção definitiva depende do erro exato e do firmware. Consulte também `journalctl -b -k | grep -i acpi` após iniciar.
 
-| Caminho | Descrição |
+## Gerar a ISO
+
+### Remasterização sem root
+
+Este caminho mantém os pacotes e o kernel da edição KDE do Ubuntu e aplica a identidade ZORK ao sistema live e ao instalado. Ele não instala os metapacotes ZORK nem Liquorix.
+
+Instale `xorriso squashfs-tools python3-pil librsvg2-bin fonts-dejavu-core cpio gzip initramfs-tools-core` e execute
+
+```bash
+./build/zork-remaster.sh build/dist
+```
+
+O script verifica o SHA256 da imagem oficial, preserva o sistema base e os dados de boot híbrido e adiciona uma camada ZORK. O Calamares instala a base e a camada em sequência. O resultado inclui a ISO e `SHA256SUMS`. Reserve cerca de 40 GB livres. O diretório temporário é preservado e seu caminho é exibido. Use `BASE_ISO` para uma cópia local já baixada e `ZORK_REMIX_WORK` para escolher o diretório de trabalho. `BASE_SHA256` permite informar o hash esperado.
+
+### Construção com chroot
+
+Para instalar os metapacotes ZORK e, opcionalmente, o kernel Liquorix no sistema instalado, use um host Linux com root e permissão de montagem.
+
+```bash
+sudo ./build/zork-builder.sh build/dist
+```
+
+O kernel live continua sendo o kernel Ubuntu da base. Para incluir Liquorix no sistema instalado, coloque os pacotes compatíveis em `build/kernel/` e execute com `INSTALL_LIQUORIX=1`. Use `INSTALL_LIQUORIX=0` para desativá-lo. Não execute em um contêiner sem permissões de montagem.
+
+## Verificação
+
+```bash
+python3 -m unittest discover -s tests -v
+cd build/dist
+sha256sum -c SHA256SUMS
+```
+
+Teste a ISO em uma máquina virtual com BIOS e UEFI antes de publicar. Para testar a instalação, use um disco virtual vazio.
+
+## Estrutura
+
+| Diretório | Conteúdo |
 |---|---|
-| [`logo/`](./logo/) | Logos (SVG/PNG) + variantes para instalador e website |
-| [`installer/`](./installer/) | Scripts de branding do subiquity, tema, metapackages |
-| [`kernel/`](./kernel/) | Pacotes `.deb` e `DEBIAN/changelog` do Liquorix 7.3-2 |
-| [`zork-optimizations/`](./zork-optimizations/) | Units systemd, tuned profile, KWinrc, power profiles |
-| [`website/`](./website/) | Site oficial (GitHub Pages) |
-| [`ppa/`](./ppa/) | PPA Launchpad `p:zork-mainline` — publicação e instalação |
-| [`build/`](./build/) | `zork-builder.sh` — constrói o ISO via debootstrap+subiquity |
-| [`.github/workflows/`](./.github/workflows/) | CI: build ISO, site, release automática, PPA |
+| `branding/` | Temas e arquivos visuais |
+| `build/` | Scripts de construção |
+| `installer/` | Metapacotes e utilitários |
+| `zork-optimizations/` | Perfis e configurações |
+| `logo/` | Logotipo original |
+| `website/` | Site do projeto |
 
-## Requisitos para construir o ISO
-
-- Ubuntu 24.04+ como host (ou QEMU/KVM)
-- `debootstrap`, `genisoimage`, `dosfstools`, `squashfs-tools`
-- ~50 GB de espaço livre
-- Conexão de rede para baixar o Ubuntu 26.10 base
-
-## Roadmap (estágio atual)
-
-- [x] Identidade visual + logo
-- [x] Pacotes e estrutura do repositório
-- [x] PPA `p:zork-mainline/questing`
-- [ ] ISO `zork-26.10-desktop-amd64.iso` (em construção via workflows)
-- [ ] Imagens live para VMs (QEMU/UTM/VirtualBox)
-
-## Licença
-
-MIT — veja [LICENSE](./LICENSE).
-
-*ZORK-MAINLINE não é afiliada à Canonical ou à KDE e não é endossada por nenhuma delas.*
+Licença MIT para os arquivos do projeto. Componentes Ubuntu e KDE mantêm suas respectivas licenças. ZORK-MAINLINE é independente da Canonical e da KDE.

@@ -1,7 +1,8 @@
 # Build outputs
-build/
+build/*
 !build/
 !build/zork-builder.sh
+!build/zork-remaster.sh
 
 # Generated logo PNGs (CI produces these)
 logo/dist/
@@ -28,3 +29,7 @@ gpg/zork-release-secret.gpg
 
 # Chroot
 chroot/
+
+# Python
+__pycache__/
+*.pyc

@@ -1,13 +1,3 @@
-# ZORK-MAINLINE — GitHub Actions: Build ISO
-#
-# Triggered manually (workflow_dispatch) on the main branch.
-# Produces the desktop ISO + VM qcow2, attaches checksums, and
-# uploads everything as release assets on a matching tag.
-#
-# NOTE: A full ISO build needs >20GB disk and ~2h of CPU time.
-# This workflow uses the `ubuntu-24.04` runner plus a large
-# ephemeral disk. For production, consider self-hosted runners.
-
 name: build-iso
 
 on:
@@ -34,57 +24,37 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    runs-on: ${{ fromJSON(vars.ZORK_RUNNER || '["ubuntu-24.04"]') }}
+    timeout-minutes: 360
     env:
       ZORK_VERSION: ${{ inputs.version || vars.ZORK_VERSION || '26.10.0' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Free space on hosted runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Install build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            debootstrap genisoimage xorriso squashfs-tools \
-            dosfstools e2fsprogs libelf-dev bc flex bison \
-            libssl-dev liblz4-dev libzstd-dev elfutils \
-            git make gcc
+            xorriso squashfs-tools curl ca-certificates \
+            initramfs-tools-core cpio zstd \
+            python3 python3-pil librsvg2-bin fonts-dejavu-core
 
-      - name: Baixar Kernel Liquorix (Binários)
+      - name: Validate branding and scripts
         run: |
-          mkdir -p build/kernel
-          # Repositório Ubuntu do Liquorix para 26.10 (stonking)
-          POOL="https://liquorix.net/ubuntu/pool/main/l/linux-liquorix"
-          KVER="7.3-17ubuntu1~stonking"
-          for pkg in \
-            linux-image-liquorix-amd64 \
-            linux-headers-liquorix-amd64 \
-            linux-image-7.3.11-1-liquorix-amd64 \
-            linux-headers-7.3.11-1-liquorix-amd64; do
-            curl -fL --retry 3 -o "build/kernel/${pkg}.deb" \
-              "${POOL}/${pkg}_${KVER}_amd64.deb"
-          done
-          ls -lh build/kernel/
-
-
-
-      - name: Build ZORK metapackage debs
-        run: |
-          chmod +x installer/build-debs.sh
-          ./installer/build-debs.sh build/debs
+          bash -n build/zork-builder.sh
+          for script in branding/*.sh installer/build-debs.sh; do bash -n "$script"; done
+          python3 -m unittest discover -s tests -v
 
       - name: Build ZORK desktop ISO
         run: |
-          chmod +x build/zork-builder.sh
-          sudo ./build/zork-builder.sh build/dist
-
-      - name: Compute SHA256
-        run: |
-          sudo chown -R "$(id -u):$(id -g)" build/dist
-          cd build/dist
-          sha256sum *.iso > SHA256SUMS
-          cat SHA256SUMS
+          ./build/zork-remaster.sh build/dist
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
@@ -150,10 +120,11 @@ jobs:
             ## ZORK-MAINLINE — ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || 'zork-26.10.0' }}
 
             - **Base**: Ubuntu 26.10 "Stonking"
-            - **Kernel**: Liquorix 7.3-17ubuntu1~stonking
-            - **Desktop**: KDE Plasma 6.8
-            - **Optimizations**: tuned profiles, CPU governor, sysctls, KWin effects
-            - **Download ISO (6,7 GB)**: ${{ steps.gofile.outputs.url || vars.ISO_PUBLIC_URL || 'mirror externo ainda não configurado — use o artifact do workflow' }}
+            - **Kernel live**: Ubuntu generic
+            - **Desktop**: KDE Plasma (Ubuntu 26.10 KDE edition)
+            - **Installer**: Calamares, com tema ZORK-MAINLINE
+            - **Visual**: GRUB, Plymouth, Plasma, SDDM e Calamares com tema ZORK
+            - **Download ISO**: ${{ steps.gofile.outputs.url || vars.ISO_PUBLIC_URL || 'mirror externo ainda não configurado — use o artifact do workflow' }}
 
             O ISO é publicado em armazenamento externo (GitHub Releases limita assets a 2 GB).
             Anexamos aqui apenas `SHA256SUMS` para verificação:

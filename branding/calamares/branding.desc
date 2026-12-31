@@ -1,0 +1,21 @@
+---
+componentName: zork-mainline
+windowExpanding: fullscreen
+strings:
+    productName: ZORK-MAINLINE
+    shortProductName: ZORK
+    version: "26.10"
+    shortVersion: "26.10"
+    versionedName: ZORK-MAINLINE 26.10
+    shortVersionedName: ZORK 26.10
+    bootloaderEntryName: ZORK-MAINLINE
+images:
+    productLogo: logo.png
+    productIcon: icon.png
+    productWelcome: welcome.png
+slideshow: show.qml
+slideshowAPI: 1
+style:
+    SidebarBackground: "#111c2e"
+    SidebarText: "#e2e8f0"
+    SidebarTextCurrent: "#2ee6a8"

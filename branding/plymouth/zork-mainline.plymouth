@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ZORK-MAINLINE
+Description=ZORK-MAINLINE boot screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/zork-mainline
+ScriptFile=/usr/share/plymouth/themes/zork-mainline/zork-mainline.script

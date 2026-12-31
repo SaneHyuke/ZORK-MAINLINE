@@ -1,0 +1,17 @@
+title-text: ""
+desktop-image: "grub-background.png"
+desktop-color: "#0b1220"
+terminal-font: "Unifont Regular 16"
++ boot_menu {
+  left = 6%
+  top = 24%
+  width = 58%
+  height = 59%
+  item_font = "Unifont Regular 16"
+  item_color = "#e2e8f0"
+  selected_item_color = "#2ee6a8"
+  item_height = 38
+  item_padding = 8
+  item_spacing = 8
+  scrollbar = false
+}

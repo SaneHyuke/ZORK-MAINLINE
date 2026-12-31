@@ -1,0 +1,31 @@
+Window.SetBackgroundTopColor(0.043, 0.071, 0.125);
+Window.SetBackgroundBottomColor(0.078, 0.122, 0.196);
+logo = Image("logo.png");
+scale = Math.Min(Window.GetWidth(), Window.GetHeight()) * 0.35 / logo.GetWidth();
+logo = logo.Scale(logo.GetWidth() * scale, logo.GetHeight() * scale);
+logo_sprite = Sprite(logo);
+logo_sprite.SetX(Window.GetWidth() / 2 - logo.GetWidth() / 2);
+logo_sprite.SetY(Window.GetHeight() / 2 - logo.GetHeight() / 2);
+message_sprite = Sprite();
+message_sprite.SetOpacity(0);
+fun display_message (text) {
+    image = Image.Text(text, 0.89, 0.91, 0.94);
+    message_sprite.SetImage(image);
+    message_sprite.SetX(Window.GetWidth() / 2 - image.GetWidth() / 2);
+    message_sprite.SetY(Window.GetHeight() * 0.78);
+    message_sprite.SetOpacity(1);
+}
+fun hide_message () { message_sprite.SetOpacity(0); }
+Plymouth.SetMessageFunction(display_message);
+
+fun display_normal () {
+    logo_sprite.SetOpacity(1);
+    message_sprite.SetOpacity(0);
+}
+fun display_password (prompt, bullets) {
+    local.mask = "";
+    for (local.i = 0; local.i < bullets; local.i++) local.mask += "*";
+    display_message(prompt + " " + local.mask);
+}
+Plymouth.SetDisplayNormalFunction(display_normal);
+Plymouth.SetDisplayPasswordFunction(display_password);

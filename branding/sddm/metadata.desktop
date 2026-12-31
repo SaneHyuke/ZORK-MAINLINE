@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=ZORK-MAINLINE
+Description=ZORK-MAINLINE login
+Author=ZORK-MAINLINE
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+Theme-Id=zork-mainline
+Theme-API=2.0
+QtVersion=6

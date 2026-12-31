@@ -6,11 +6,11 @@ Architecture: amd64
 Version: 26.10.0
 Depends: tuned,
   systemd,
-  kwin,
+  kwin-wayland,
   powerdevil
 Description: ZORK-MAINLINE performance and power optimizations
  Ships the `zork` tuned profiles, systemd CPU governor
- services and ZORK KDE Plasma 6.8 defaults
+ services and ZORK KDE Plasma defaults
  (KWin effects, powerdevil profile, color palette).
  Installs:
   - /usr/share/tuned/zork-performance

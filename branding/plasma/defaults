@@ -1,0 +1,17 @@
+[kdeglobals][General]
+ColorScheme=ZorkMainline
+
+[kdeglobals][Icons]
+Theme=breeze-dark
+
+[plasmarc][Theme]
+name=breeze-dark
+
+[Wallpaper]
+Image=file:///usr/share/wallpapers/ZorkMainline/contents/images/1920x1080.png
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+AutomaticLookAndFeel=false
+DefaultLightLookAndFeel=org.zork.mainline.desktop
+DefaultDarkLookAndFeel=org.zork.mainline.desktop

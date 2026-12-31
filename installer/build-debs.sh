@@ -34,11 +34,9 @@ mkdir -p "$OPT_DIR/usr/share/tuned/zork-performance" \
 
 # tuned profiles
 cp "$ROOT/zork-optimizations/tuned/zork-performance.conf" \
-   "$OPT_DIR/usr/share/tuned/zork-performance/tuned.conf" 2>/dev/null || \
-  install -d "$OPT_DIR/usr/share/tuned/zork-performance"
+   "$OPT_DIR/usr/share/tuned/zork-performance/tuned.conf"
 cp "$ROOT/zork-optimizations/tuned/zork-balanced.conf" \
-   "$OPT_DIR/usr/share/tuned/zork-balanced/tuned.conf" 2>/dev/null || \
-  install -d "$OPT_DIR/usr/share/tuned/zork-balanced"
+   "$OPT_DIR/usr/share/tuned/zork-balanced/tuned.conf"
 
 # zork-kde.sh
 if [ -f "$ROOT/zork-optimizations/zork-kde.sh" ]; then

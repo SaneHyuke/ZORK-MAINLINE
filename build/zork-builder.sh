@@ -1,222 +1,173 @@
 #!/usr/bin/env bash
-# build/zork-builder.sh — Master build script
-#
-# Produces a bootable ZORK-MAINLINE ISO based on:
-#   - Ubuntu 26.10 (Stonking) desktop-base
-#   - Liquorix kernel (binary debs pre-downloaded into build/kernel/)
-#   - KDE Plasma 6.8
-#   - ZORK optimizations
-#
-# Usage:
-#   sudo ./build/zork-builder.sh [output-dir]
-#
-# The script orchestrates:
-#   1. Downloading the Ubuntu 26.10 desktop-base ISO
-#   2. Mounting and preparing the squashfs root filesystem
-#   3. Installing ZORK packages (kernel, KDE, optimizations)
-#   4. Applying ZORK branding to the installer (subiquity)
-#   5. Rebuilding the ISO with an appropriate GRUB menu
-#
-# Requirements:
-#   - Ubuntu 24.04+ host (or a QEMU/KVM VM with the same base)
-#   - ~50 GB free disk space
-#   - Network access, root privileges (sudo)
-#   - Tools: xorriso, squashfs-tools, dosfstools, e2fsprogs, curl, dpkg-deb
+# Build a ZORK-MAINLINE live ISO from the Ubuntu 26.10 KDE edition.
 set -euo pipefail
 
-[ "$(id -u)" -eq 0 ] || {
-  echo "ERROR: this script must be run as root (sudo ./build/zork-builder.sh)" >&2
-  exit 1
-}
-
-HERE="$(cd "$(dirname "$0")" && pwd)"
-ROOT="$(cd "$HERE/.." && pwd)"
+[ "$(id -u)" -eq 0 ] || { echo "Execute como root em um host Linux com permissão de mount/chroot." >&2; exit 1; }
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/build/dist}"
-case "$OUT" in
-  /*) ;;
-  *) OUT="$(pwd)/$OUT" ;;
-esac
-WORK="$(mktemp -d /tmp/zork-build-XXXXXX)"
-trap 'rm -rf "$WORK"' EXIT
-
-UBUNTU_VERSION="26.10"
-UBUNTU_CODENAME="stonking"
-UBUNTU_BASE="ubuntu-26.10-desktop-amd64.iso"
-UBUNTU_MIRROR="https://releases.ubuntu.com"
-
-echo "============================================================"
-echo " ZORK-MAINLINE ISO builder"
-echo " Base: Ubuntu ${UBUNTU_VERSION} (${UBUNTU_CODENAME})"
-echo " Desktop: KDE Plasma 6.8"
-echo "============================================================"
-
 mkdir -p "$OUT"
-cd "$WORK"
-
-# ----------------------------------------------------------------
-# 1. Download the Ubuntu base ISO
-# ----------------------------------------------------------------
-echo "==> [1/6] Downloading ${UBUNTU_BASE}"
-BASE_ISO="$WORK/${UBUNTU_BASE}"
-curl -fL --retry 3 -o "$BASE_ISO" \
-  "${UBUNTU_MIRROR}/${UBUNTU_VERSION}/${UBUNTU_BASE}"
-echo "    Downloaded $(du -h "$BASE_ISO" | cut -f1)"
-
-# ----------------------------------------------------------------
-# 2. Extract the ISO and prepare the root filesystem
-# ----------------------------------------------------------------
-echo "==> [2/6] Extracting ISO and preparing root filesystem"
-mkdir -p "$WORK/iso"
-xorriso -osirrox on -indev "$BASE_ISO" -extract / "$WORK/iso"
-
-mkdir -p "$WORK/rootfs"
-# Extract the squashfs root filesystem
-# Ubuntu 26.10 uses casper/minimal.squashfs; older bases use filesystem.squashfs.
-SQUASH_PATH=""
-for cand in \
-  "$WORK/iso/casper/filesystem.squashfs" \
-  "$WORK/iso/casper/minimal.squashfs" \
-  "$WORK/iso/live/filesystem.squashfs" \
-  "$WORK/iso/filesystem.squashfs"; do
-  if [ -f "$cand" ]; then
-    SQUASH_PATH="$cand"
-    break
-  fi
+OUT="$(cd "$OUT" && pwd)"
+for tool in curl sha256sum xorriso unsquashfs mksquashfs mount umount chroot \
+            unmkinitramfs lsinitramfs python3 rsvg-convert dpkg-deb; do
+    command -v "$tool" >/dev/null || { echo "Ferramenta ausente: $tool" >&2; exit 1; }
 done
-if [ -z "$SQUASH_PATH" ]; then
-  SQUASH_PATH="$(find "$WORK/iso" -maxdepth 3 -name '*.squashfs' -print -quit)"
+python3 -c 'import PIL' || { echo "Instale python3-pil." >&2; exit 1; }
+
+WORK="$(mktemp -d "${ZORK_WORKDIR:-/tmp}/zork-build-XXXXXX")"
+FS="$WORK/rootfs"
+OVERLAY="$WORK/overlay"
+cleanup() {
+    local status=$?
+    trap - EXIT
+    for p in run sys proc dev; do
+        if mountpoint -q "$FS/$p"; then
+            umount -R "$FS/$p" || true
+        fi
+    done
+    for p in run sys proc dev; do
+        if mountpoint -q "$FS/$p"; then
+            echo "Mount ainda ativo. Diretório preservado em $WORK" >&2
+            exit 1
+        fi
+    done
+    if [ "${ZORK_KEEP_WORK:-0}" = 1 ]; then
+        echo "Workspace preservado: $WORK"
+    else
+        rm -rf -- "$WORK"
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+mkdir -p "$FS" "$OVERLAY/boot/grub/theme/zork" "$OVERLAY/.disk" "$WORK/art"
+
+BASE_NAME=kubuntu-26.10-desktop-amd64.iso
+BASE_URL=https://cdimage.ubuntu.com/kubuntu/releases/26.10/release
+BASE="${BASE_ISO:-$WORK/$BASE_NAME}"
+echo "==> Verificando a base Ubuntu 26.10 KDE"
+if [ -z "${BASE_ISO:-}" ]; then
+    curl -fL --retry 3 -o "$BASE" "$BASE_URL/$BASE_NAME"
 fi
-if [ -z "$SQUASH_PATH" ]; then
-  echo "ERROR: no squashfs root filesystem found in the base ISO" >&2
-  exit 1
+if [ -n "${BASE_SHA256:-}" ]; then
+    expected="$BASE_SHA256"
+else
+    curl -fsSL --retry 3 "$BASE_URL/SHA256SUMS" > "$WORK/base-SHA256SUMS"
+    expected="$(awk -v name="$BASE_NAME" '$2 == name || $2 == "*" name {print $1}' "$WORK/base-SHA256SUMS")"
 fi
-SQUASH_REL="${SQUASH_PATH#"$WORK/iso/"}"
-SQUASH_SIZE_FILE="${SQUASH_PATH%.squashfs}.size"
-echo "    Root filesystem: ${SQUASH_REL}"
+[[ "$expected" =~ ^[a-fA-F0-9]{64}$ ]] || { echo "SHA256 da base ausente ou inválido." >&2; exit 1; }
+printf '%s  %s\n' "$expected" "$BASE" | sha256sum -c -
 
-unsquashfs -d "$WORK/rootfs" "$SQUASH_PATH"
-echo "    Unpacked $(du -sh "$WORK/rootfs" | cut -f1) of root filesystem"
+extract_iso() {
+    xorriso -osirrox on -indev "$BASE" -extract "$1" "$2" -end
+}
+echo "==> Extraindo o sistema live e os dados de boot"
+extract_iso /casper/filesystem.squashfs "$WORK/base.squashfs"
+extract_iso /casper/vmlinuz "$WORK/vmlinuz"
+extract_iso /.disk/casper-uuid-generic "$WORK/base-uuid"
+extract_iso /md5sum.txt "$WORK/base-md5sum.txt"
+unsquashfs -no-progress -d "$FS" "$WORK/base.squashfs"
+rm "$WORK/base.squashfs"
 
-# ----------------------------------------------------------------
-# 3. chroot + install ZORK packages
-# ----------------------------------------------------------------
-echo "==> [3/6] chroot and install ZORK packages"
+echo "==> Gerando arte e pacotes ZORK"
+python3 "$ROOT/branding/render.py" "$WORK/art"
+"$ROOT/installer/build-debs.sh" "$WORK/debs"
+mkdir -p "$FS/zork/packages" "$FS/zork/art"
+cp -a "$ROOT/branding" "$FS/zork/branding"
+cp -a "$WORK/art/." "$FS/zork/art/"
+cp "$WORK/vmlinuz" "$FS/zork/vmlinuz"
+cp "$WORK/debs/"*.deb "$FS/zork/packages/"
+if [ "${INSTALL_LIQUORIX:-auto}" = 1 ] || { [ "${INSTALL_LIQUORIX:-auto}" = auto ] && compgen -G "$ROOT/build/kernel/*.deb" >/dev/null; }; then
+    compgen -G "$ROOT/build/kernel/*.deb" >/dev/null || { echo "Liquorix solicitado sem .deb em build/kernel." >&2; exit 1; }
+    mkdir -p "$FS/zork/kernel"
+    cp "$ROOT/build/kernel/"*.deb "$FS/zork/kernel/"
+fi
 
-# Bind-mount essential /dev and /proc for apt inside the chroot
-for p in dev dev/pts proc sys run; do
-  mkdir -p "$WORK/rootfs/$p"
-  mount --bind "/$p" "$WORK/rootfs/$p"
+echo "==> Preparando chroot"
+for p in dev proc sys run; do mkdir -p "$FS/$p"; done
+mount --rbind /dev "$FS/dev"
+mount --make-rslave "$FS/dev"
+mount -t proc proc "$FS/proc"
+mount --rbind /sys "$FS/sys"
+mount --make-rslave "$FS/sys"
+mount -t tmpfs tmpfs "$FS/run"
+# Preserve the base resolver (often a symlink to /run).
+if [ -e "$FS/etc/resolv.conf" ] || [ -L "$FS/etc/resolv.conf" ]; then
+    cp -a --no-dereference "$FS/etc/resolv.conf" "$FS/zork/resolv.conf.saved"
+fi
+rm -f "$FS/etc/resolv.conf"
+cp -L /etc/resolv.conf "$FS/etc/resolv.conf"
+if [ -e "$FS/usr/sbin/policy-rc.d" ]; then
+    cp -a "$FS/usr/sbin/policy-rc.d" "$FS/zork/policy-rc.d.saved"
+fi
+printf '#!/bin/sh\nexit 101\n' > "$FS/usr/sbin/policy-rc.d"
+chmod +x "$FS/usr/sbin/policy-rc.d"
+
+echo "==> Instalando Plasma completo, Calamares e identidade ZORK"
+chroot "$FS" /bin/bash -euo pipefail <<'CHROOT'
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y kubuntu-desktop calamares calamares-settings-kubuntu sddm
+apt-get install -y /zork/packages/zork-*.deb
+if [ -d /zork/kernel ]; then
+    apt-get install -y /zork/kernel/*.deb
+fi
+/zork/branding/install.sh
+# Use the kernel shipped in the ISO for the live initramfs, even if an
+# additional kernel was installed for the target system.
+kver=""
+for image in /boot/vmlinuz-*; do
+    if [ -f "$image" ] && cmp -s "$image" /zork/vmlinuz; then
+        kver="${image#/boot/vmlinuz-}"
+        break
+    fi
 done
+[ -n "$kver" ] || { echo "Kernel live não encontrado em /boot." >&2; exit 1; }
+update-initramfs -u -k all
+CASPER_GENERATE_UUID=1 mkinitramfs -o /boot/zork-live-initrd "$kver"
+apt-get clean
+CHROOT
 
-# Copy ZORK artifacts into the chroot
-mkdir -p "$WORK/rootfs/zork/packages"
-cp -r "$ROOT/installer" "$WORK/rootfs/zork/installer"
-cp -r "$ROOT/logo" "$WORK/rootfs/zork/logo"
-
-# Kernel debs are pre-downloaded (see build-iso.yml / ppa-publish.yml)
-if ! compgen -G "$ROOT/build/kernel/*.deb" >/dev/null; then
-  echo "ERROR: no kernel .deb in $ROOT/build/kernel — download the Liquorix debs first" >&2
-  exit 1
+cp "$FS/boot/zork-live-initrd" "$OVERLAY/casper-initrd.tmp"
+mkdir -p "$OVERLAY/casper"
+mv "$OVERLAY/casper-initrd.tmp" "$OVERLAY/casper/initrd"
+lsinitramfs "$OVERLAY/casper/initrd" > "$WORK/initrd-list"
+grep -x 'scripts/casper' "$WORK/initrd-list" >/dev/null || { echo "Initramfs sem casper." >&2; exit 1; }
+unmkinitramfs "$OVERLAY/casper/initrd" "$WORK/initrd-inspect"
+uuid_file="$(find "$WORK/initrd-inspect" -path '*/conf/uuid.conf' -print -quit)"
+[ -n "$uuid_file" ] || { echo "Initramfs sem UUID casper." >&2; exit 1; }
+cp "$uuid_file" "$OVERLAY/.disk/casper-uuid-generic"
+rm "$FS/boot/zork-live-initrd"
+rm "$FS/etc/resolv.conf"
+if [ -e "$FS/zork/resolv.conf.saved" ] || [ -L "$FS/zork/resolv.conf.saved" ]; then
+    mv "$FS/zork/resolv.conf.saved" "$FS/etc/resolv.conf"
 fi
-cp "$ROOT/build/kernel"/*.deb "$WORK/rootfs/zork/packages/"
-
-# Build the ZORK metapackage debs
-if [ ! -d "$ROOT/build/debs" ] || [ -z "$(ls -A "$ROOT/build/debs"/*.deb 2>/dev/null)" ]; then
-  "$ROOT/installer/build-debs.sh" "$ROOT/build/debs"
+rm "$FS/usr/sbin/policy-rc.d"
+if [ -e "$FS/zork/policy-rc.d.saved" ]; then
+    mv "$FS/zork/policy-rc.d.saved" "$FS/usr/sbin/policy-rc.d"
 fi
-cp "$ROOT/build/debs"/*.deb "$WORK/rootfs/zork/packages/"
+rm -rf "$FS/var/lib/apt/lists/"* "$FS/zork"
+for p in run sys proc dev; do umount -R "$FS/$p"; done
 
-# chroot and run apt
-echo "    chroot: apt-get update + install ZORK packages"
-chroot "$WORK/rootfs" /bin/bash -c '
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update
-  cd /zork/packages
-  dpkg -i *.deb 2>&1 || true
-  apt-get install -y -f 2>&1
-  # Apply ZORK branding
-  /zork/installer/installer-branding.sh
-  # Drop installer caches so the repacked squashfs stays below the
-  # 4 GiB ISO9660 single-file limit
-  apt-get clean
-  rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /zork /tmp/*
-'
-echo "    chroot: done"
+echo "==> Compactando o sistema ZORK"
+mksquashfs "$FS" "$OVERLAY/casper/filesystem.squashfs" -noappend -comp xz -Xbcj x86 -b 1M -processors "${SQUASH_JOBS:-4}"
+install -m644 "$ROOT/branding/grub/grub.cfg" "$OVERLAY/boot/grub/grub.cfg"
+install -m644 "$ROOT/branding/grub/loopback.cfg" "$OVERLAY/boot/grub/loopback.cfg"
+install -m644 "$ROOT/branding/grub/theme.txt" "$OVERLAY/boot/grub/theme/zork/theme.txt"
+install -m644 "$WORK/art/grub-background.png" "$OVERLAY/boot/grub/theme/zork/grub-background.png"
+printf '%s' 'ZORK-MAINLINE 26.10 - amd64' > "$OVERLAY/.disk/info"
+python3 "$ROOT/scripts/update-iso-checksums.py" "$WORK/base-md5sum.txt" "$OVERLAY"
 
-# Clean up
-for p in run sys proc dev/pts dev; do
-  umount "$WORK/rootfs/$p" 2>/dev/null || true
-done
-
-# ----------------------------------------------------------------
-# 4. Re-pack the squashfs
-# ----------------------------------------------------------------
-echo "==> [4/6] Repacking the root filesystem"
-# ISO9660 limits a single file to 4 GiB; xz + x86 BCJ keeps the squashfs
-# below that limit (the Ubuntu 26.10 base uses xz as well).
-# -noappend is required: the extracted ISO already contains a squashfs,
-# and mksquashfs would otherwise append to it and ignore all options.
-rm -f "$WORK/iso/$SQUASH_REL"
-mksquashfs "$WORK/rootfs" "$WORK/iso/$SQUASH_REL" \
-  -noappend -comp xz -Xbcj x86 -b 1M
-SQUASH_BYTES="$(stat -c %s "$WORK/iso/$SQUASH_REL")"
-echo "    New squashfs: $(du -h "$WORK/iso/$SQUASH_REL" | cut -f1)"
-if [ "$SQUASH_BYTES" -ge 4294967296 ]; then
-  echo "ERROR: squashfs exceeds the 4 GiB ISO9660 file limit" >&2
-  exit 1
-fi
-if [ -f "$SQUASH_SIZE_FILE" ]; then
-  echo "$SQUASH_BYTES" > "$SQUASH_SIZE_FILE"
-fi
-
-# ----------------------------------------------------------------
-# 5. Add ZORK logo and GRUB entries to the ISO
-# ----------------------------------------------------------------
-echo "==> [5/6] Injecting ZORK branding"
-# Logo for the installer
-mkdir -p "$WORK/iso/EFI"
-cp "$ROOT/logo/logo-installer.svg" "$WORK/iso/EFI/zork-logo.svg" 2>/dev/null || true
-
-# Add a ZORK splash to the GRUB theme directory
-if [ -d "$WORK/iso/grub" ]; then
-  mkdir -p "$WORK/iso/grub/theme/zork"
-  cp "$ROOT/logo/logo-installer.svg" "$WORK/iso/grub/theme/zork/logo.svg" 2>/dev/null || true
-fi
-
-# ----------------------------------------------------------------
-# 6. Build the final ISO
-# ----------------------------------------------------------------
-echo "==> [6/6] Building the final ISO"
-
-ISO_OUT="$OUT/zork-${UBUNTU_VERSION}-desktop-amd64.iso"
-
-BOOT_ARGS=()
-if [ -f "$WORK/iso/boot/grub/i386-pc/eltorito.img" ]; then
-  BOOT_ARGS+=(-b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table)
-fi
-if [ -f "$WORK/iso/EFI/boot/bootx64.efi" ]; then
-  if [ "${#BOOT_ARGS[@]}" -eq 0 ]; then
-    BOOT_ARGS+=(-b EFI/boot/bootx64.efi -no-emul-boot)
-  else
-    BOOT_ARGS+=(-eltorito-alt-boot -e EFI/boot/bootx64.efi -no-emul-boot)
-  fi
-fi
-
-# Hybrid ISO (bootable on BIOS and UEFI)
-xorriso -as genisoimage -o "$ISO_OUT" \
-  -r -V "ZORK_26_10" \
-  -J -joliet-long \
-  "${BOOT_ARGS[@]}" \
-  "$WORK/iso"
-
-echo ""
-echo "============================================================"
-echo " ZORK-MAINLINE ISO build complete"
-echo " Output: $ISO_OUT"
-echo "============================================================"
-ls -lh "$ISO_OUT"
-
-# SHA256 checksum
-( cd "$OUT" && sha256sum "zork-${UBUNTU_VERSION}-desktop-amd64.iso" > SHA256SUMS )
-echo " SHA256:"
-cat "$OUT/SHA256SUMS"
+echo "==> Recriando ISO híbrida com os dados de boot originais"
+maps=()
+while IFS= read -r -d '' file; do
+    maps+=(-map "$file" "/${file#"$OVERLAY/"}")
+done < <(find "$OVERLAY" -type f -print0)
+ISO="$OUT/zork-26.10-desktop-amd64.iso"
+TMP_ISO="$OUT/.zork-26.10-desktop-amd64.iso.partial"
+[ ! -e "$ISO" ] || { echo "O arquivo $ISO já existe. Mova-o antes de gerar outro." >&2; exit 1; }
+[ ! -e "$TMP_ISO" ] || { echo "Arquivo parcial existente: $TMP_ISO" >&2; exit 1; }
+xorriso -indev "$BASE" -outdev "$TMP_ISO" -boot_image any replay \
+    -compliance iso_9660_level=3 -volid ZORK_26_10 "${maps[@]}" -commit -end
+xorriso -indev "$TMP_ISO" -report_el_torito plain -end
+mv "$TMP_ISO" "$ISO"
+(cd "$OUT" && sha256sum "$(basename "$ISO")" > SHA256SUMS)
+echo "==> ISO: $ISO"

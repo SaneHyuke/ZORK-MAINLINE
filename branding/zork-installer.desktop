@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install ZORK-MAINLINE
+Name[pt_BR]=Instalar ZORK-MAINLINE
+Comment=Install ZORK-MAINLINE with Calamares
+Comment[pt_BR]=Instalar ZORK-MAINLINE com Calamares
+Exec=sudo /usr/bin/calamares-launch-normal
+Icon=zork-mainline
+Terminal=false
+StartupNotify=true
+Categories=Qt;System;

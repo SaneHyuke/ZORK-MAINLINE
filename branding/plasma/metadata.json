@@ -1,0 +1,16 @@
+{
+  "KPlugin": {
+    "Id": "org.zork.mainline.desktop",
+    "Name": "ZORK-MAINLINE",
+    "Description": "ZORK-MAINLINE Plasma appearance",
+    "Version": "26.10",
+    "License": "MIT",
+    "Authors": [
+      {
+        "Name": "ZORK-MAINLINE"
+      }
+    ]
+  },
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "X-Plasma-APIVersion": "2"
+}

@@ -5,9 +5,10 @@ Maintainer: Sane Hyuke
 Architecture: all
 Version: 26.10.0
 Depends: zork-minimal,
+  kubuntu-desktop,
   spectacle,
   plasma-pa
 Description: ZORK-MAINLINE full desktop
  Complete ZORK-MAINLINE desktop:
- KDE Plasma 6.8 + Liquorix 7.3-2 + ZORK optimizations
- + ZORK-themed subiquity installer.
+ KDE Plasma + ZORK optimizations
+ The ISO includes the ZORK-themed Calamares installer.
