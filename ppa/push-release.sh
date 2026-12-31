@@ -1,95 +1,66 @@
 #!/usr/bin/env bash
 # ppa/push-release.sh
 #
-# Uploads the built ZORK .deb packages to the Launchpad PPA.
+# Uploads the built ZORK .deb packages to a GitHub Release.
 #
 # Usage:
-#   ./ppa/push-release.sh [deb-dir]
+#   GH_TOKEN=<token> ./ppa/push-release.sh [deb-dir]
 #
-# The deb-dir must contain:
-#   - linux-image-liquorix_7.3-2_amd64.deb
-#   - linux-headers-liquorix_7.3-2_amd64.deb
-#   - zork-kernel_7.3-2_all.deb
-#   - zork-optimizations_26.10.0_amd64.deb
-#   - zork-minimal_26.10.0_amd64.deb
-#   - zork-desktop_26.10.0_all.deb
-#   - zork-meta_26.10.0_all.deb
+# Environment:
+#   GH_TOKEN      — GitHub token with `contents: write` (required)
+#   RELEASE_TAG   — tag to publish to (default: newest `zork-*` tag)
 #
-# Requires:
-#   - launchpadlib signed (setup-ppa.sh)
-#   - debhelper (debcheck) or just apt/dpkg-deb
-#   - gpg (to sign the .dsc / source upload)
+# NOTE: Launchpad PPAs do not accept binary-only .deb uploads; they
+# require signed source packages built on Launchpad. This repository
+# publishes its binary debs via GitHub Releases instead.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 DEB_DIR="${1:-$ROOT/build/debs}"
-DISTRO_SERIES="${DISTRO_SERIES:-questing}"
-LAUNCHPAD_USER="${LP_USER:-sanehyuke}"
-PPA="p:zork-mainline"
 
-echo "==> Pushing ZORK packages to ${PPA} (${DISTRO_SERIES})"
+echo "==> Publishing ZORK packages to GitHub Releases"
 echo "    Debs in: $DEB_DIR"
-echo "    Launchpad user: ${LAUNCHPAD_USER}"
 
 [ -d "$DEB_DIR" ] || { echo "ERROR: $DEB_DIR does not exist" >&2; exit 1; }
+command -v gh >/dev/null || { echo "ERROR: gh CLI is required" >&2; exit 1; }
+[ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ] || {
+  echo "ERROR: GH_TOKEN (or GITHUB_TOKEN) is required" >&2
+  exit 1
+}
 
-# Count the debs to be uploaded
-DEB_COUNT=$(find "$DEB_DIR" -maxdepth 1 -name '*.deb' | wc -l)
-if [ "$DEB_COUNT" -eq 0 ]; then
-  echo "ERROR: no .deb files in $DEB_DIR — build them first (see installer/build-debs.sh and kernel/build-liquorix.sh)" >&2
+shopt -s nullglob
+DEBS=("$DEB_DIR"/*.deb)
+if [ "${#DEBS[@]}" -eq 0 ]; then
+  echo "ERROR: no .deb files in $DEB_DIR — build them first" >&2
   exit 1
 fi
-echo "    Found $DEB_COUNT .deb file(s)"
+echo "    Found ${#DEBS[@]} .deb file(s)"
 
-# Upload each .deb via launchpadlib's lp.chroot + publish
-# This is the canonical way to push binary-only packages to a PPA.
-python3 - "$DEB_DIR" "$DISTRO_SERIES" <<'PY'
-import os, sys, glob
-from launchpadlib.launchpad import LPApp
+TAG="${RELEASE_TAG:-}"
+if [ -z "$TAG" ]; then
+  TAG="$(git -C "$ROOT" tag --list 'zork-*' --sort=-creatordate | head -n1)"
+fi
+if [ -z "$TAG" ]; then
+  echo "ERROR: no zork-* tag found; set RELEASE_TAG explicitly" >&2
+  exit 1
+fi
+echo "    Release tag: $TAG"
 
-deb_dir, distro = sys.argv[1], sys.argv[2]
-lp = LPApp.login(
-    version="devel",
-    host="https://api.launchpad.net",
-    root="zork-mainline",
-)
+if ! gh release view "$TAG" --repo SaneHyuke/ZORK-MAINLINE >/dev/null 2>&1; then
+  gh release create "$TAG" \
+    --repo SaneHyuke/ZORK-MAINLINE \
+    --title "ZORK-MAINLINE $TAG" \
+    --generate-notes
+fi
 
-# Find the distro + pocket for the personal PPA
-distros = lp.distros
-ubuntu = [d for d in distros if d.name == "Ubuntu"][0]
-series = ubuntu.get("series", name=distro)
-pocket = lp.pockets
-# A personal PPA shows up as a source package under ~user
-# For binary-only .deb uploads, we use `distro_archive.upload` on the
-# distro's binary package archive.
-
-import subprocess
-debs = sorted(glob.glob(os.path.join(deb_dir, "*.deb")))
-for deb in debs:
-    print(f"  uploading {deb}")
-    # `dput`-style: use `launchpad` web `+ publish` (one-off) or the
-    # `launchpadlib` + `debian` source-package flow.
-    # Simplest reliable path: `launchpad-publish` (if installed),
-    # otherwise `dput` with a ppa target.
-    if subprocess.run(["command", "-v", "launchpad-publish"]).returncode == 0:
-        subprocess.run(
-            ["launchpad-publish", "--series", distro, "--pocket", "Release",
-             "--source", deb],
-            check=True,
-        )
-    else:
-        # Fallback: use `dput` with a config that points at the PPA
-        print(f"    (launchpad-publish not found — install it, or use `dput` with a PPA target)")
-
-print("All uploads issued.")
-PY
+gh release upload "$TAG" "${DEBS[@]}" \
+  --repo SaneHyuke/ZORK-MAINLINE --clobber
 
 echo ""
-echo "==> Upload complete. The PPA is now available as:"
-echo "    add-apt-repository ppa:zork-mainline/${DISTRO_SERIES}"
+echo "==> Upload complete. Download the .deb files from:"
+echo "    https://github.com/SaneHyuke/ZORK-MAINLINE/releases/tag/${TAG}"
 echo ""
 echo "On end-user machines:"
-echo "    # Add the PPA + key"
-echo "    sudo add-apt-repository ppa:zork-mainline/${DISTRO_SERIES}"
-echo "    sudo apt update && sudo apt install zork-kernel zork-optimizations"
+echo "    sudo apt install ./zork-optimizations_26.10.0_amd64.deb"
+echo "    sudo apt install ./zork-minimal_26.10.0_amd64.deb"

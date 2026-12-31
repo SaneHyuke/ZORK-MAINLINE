@@ -1,62 +1,61 @@
-# PPA — ZORK-MAINLINE (Launchpad)
+# Pacotes — ZORK-MAINLINE (GitHub Releases + Liquorix)
 
-O PPA é onde os pacotes `.deb` do kernel e dos metapacotes ZORK ficam
-publicados. O repositório é **`p:zork-mainline`** no Launchpad,
-disponível para a série **`questing`** (Ubuntu 26.10).
+Os pacotes `.deb` do ZORK são publicados como **assets de GitHub Release**;
+o kernel Liquorix vem do repositório oficial do projeto (Ubuntu 26.10
+"stonking").
+
+> **Nota**: Launchpad PPAs não aceitam upload binário de `.deb` — exigem
+> um *source package* assinado (`.dsc`/`.changes`) para o Launchpad
+> compilar. Como não há credenciais Launchpad nem chave GPG configuradas
+> neste repositório, a publicação acontece via GitHub Releases.
 
 ## Fluxo de publicação
 
 ```
-build/debs/*.deb  ─►  ppa/push-release.sh  ─►  Launchpad p:zork-mainline/questing
-                                                          │
-                                                          ▼
-                                              (usuários finais)
+build/debs/*.deb  ─►  ppa/push-release.sh  ─►  GitHub Release (tag zork-*)
+build/kernel/*.deb ─────────────────────────────────────────┘
 ```
 
 ## Pacotes publicados
 
-| Pacote | Arq. | Descrição |
+| Pacote | Arq. | Origem |
 |---|---|---|
-| `linux-image-liquorix` | amd64 | Kernel Liquorix 7.3-2 |
-| `linux-headers-liquorix` | amd64 | Headers para DKMS |
-| `zork-kernel` | all | Metapacote do kernel |
-| `zork-optimizations` | amd64 | Perfis tuned, sysctls, KWin |
-| `zork-minimal` | amd64 | KDE 6.8 + otimizações |
-| `zork-desktop` | all | ZORK desktop completo |
-| `zork-meta` | all | Metapacote raiz |
+| `linux-image-7.3.11-1-liquorix-amd64` | amd64 | Liquorix (`liquorix.net/ubuntu`, `stonking`) |
+| `linux-headers-7.3.11-1-liquorix-amd64` | amd64 | Liquorix (`liquorix.net/ubuntu`, `stonking`) |
+| `linux-image-liquorix-amd64` | amd64 | Metapacote Liquorix |
+| `linux-headers-liquorix-amd64` | amd64 | Metapacote Liquorix |
+| `zork-optimizations` | amd64 | `installer/build-debs.sh` |
+| `zork-minimal` | amd64 | `installer/build-debs.sh` |
+| `zork-desktop` | all | `installer/build-debs.sh` |
+| `zork-meta` | all | `installer/build-debs.sh` |
 
 ## Uso — máquina do usuário final
 
 ```bash
-# 1. Adiciona o PPA + chave de assinatura
-sudo add-apt-repository ppa:zork-mainline/questing
+# 1. Adiciona o repositório do kernel Liquorix
+sudo ./ppa/setup-ppa.sh
 
-# 2. Atualiza o índice
-sudo apt update
-
-# 3. Instala o kernel + otimizações
-sudo apt install zork-kernel zork-optimizations
-
-# 4. (Opcional) instala o desktop completo
-sudo apt install zork-desktop
+# 2. Baixa os .deb do último release e instala
+sudo apt install ./linux-image-liquorix-amd64_*.deb \
+                 ./linux-headers-liquorix-amd64_*.deb \
+                 ./zork-optimizations_*.deb \
+                 ./zork-minimal_*.deb \
+                 ./zork-desktop_*.deb
 ```
 
 ## Uso — publicar um release
 
 ```bash
-# No host de build:
-chmod +x ppa/setup-ppa.sh ppa/push-release.sh
+chmod +x ppa/push-release.sh
 
-# 1. Cria / autentica o PPA (one-time, requer conta Launchpad)
-./ppa/setup-ppa.sh
-
-# 2. Compila os debs
+# 1. Compila os metapacotes
 ./installer/build-debs.sh build/debs
-./kernel/build-liquorix.sh build/kernel
-cp build/kernel/*.deb build/debs/
 
-# 3. Publica
-./ppa/push-release.sh build/debs/
+# 2. Baixa os debs do kernel (ver .github/workflows/ppa-publish.yml)
+#    ou aponta para build/kernel/
+
+# 3. Publica todos os .deb na Release da tag mais recente
+GH_TOKEN=<token> RELEASE_TAG=zork-26.10.0 ./ppa/push-release.sh build/debs/
 ```
 
 ## CI / GitHub Actions
@@ -65,27 +64,10 @@ O workflow `ppa-publish.yml` automatiza o push:
 
 - **Gatilho**: tag `zork-*` **ou** `workflow_dispatch`
 - **Steps**:
-  1. `checkout`
-  2. Build dos debs (kernel + metapacotes)
-  3. Upload para o PPA usando `launchpad-publish`
-     (autenticado via secrets: `LP_USER`, `LP_PASS`)
-- **Secrets**:
-  - `LP_USER` — usuário Launchpad
-  - `LP_PASS` — senha do Launchpad (gerada em launchpad.net → *API Credentials*)
-
-## Automação de PPA
-
-Se você não quiser manter um PPA Launchpad, a alternativa
-é servir os `.deb` direto do GitHub Releases + um script de
-instalação (`add-apt-repository` via `debian repo` local).
-O fluxo atual do repositório assume o PPA; se trocar,
-basta apagar `ppa/` e os jobs de `ppa-publish.yml`.
-
-## Notas
-
-- **Assinatura**: os `.deb` publicados no PPA são assinados
-  com a chave GPG do PPA — `add-apt-repository` importa
-  essa chave automaticamente.
-- **Atualizações**: o PPA não recebe os patches de segurança
-  do mainline kernel automaticamente; o repositório publica
-  versões novas manualmente via `push-release.sh`.
+  1. `checkout` e instalação de `curl`, `ca-certificates`, `dpkg-dev`
+  2. Download dos debs binários do Liquorix (`7.3-17ubuntu1~stonking`,
+     incluindo `linux-image-7.3.11-1-liquorix-amd64`)
+  3. Build dos quatro metapacotes ZORK
+  4. Upload dos `.deb` como artifact e como assets da Release (em tags)
+- **Permissão**: `contents: write` (built-in `GITHUB_TOKEN`); nenhum secret
+  externo é necessário.

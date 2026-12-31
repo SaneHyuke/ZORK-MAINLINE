@@ -1,28 +1,28 @@
 # Workflows
 
-Os três workflows do repositório:
-
 | Arquivo | Gatilho | O que faz |
 |---|---|---|
 | `build-iso.yml` | manual / tag `zork-*` | Compila o ISO completo e anexa em release |
-| `deploy-website.yml` | push em `main` (mudanças em `website/` ou `logo/`) | Publica o site no GitHub Pages |
+| `ppa-publish.yml` | manual / tag `zork-*` | Baixa o kernel Liquorix, compila os metapacotes e publica os `.deb` na Release |
 | `auto-release.yml` | tag `zork-*` | Cria a release automaticamente |
+| `deploy-website.yml` | push em `main` (mudanças em `website/` ou `logo/`) | Publica o site no GitHub Pages |
+| `gpg-sign.yml` | manual | Assina artefatos de release |
 
 ## Fluxo de release
 
 ```
-dev push → main → tag zork-26.10.1
+dev push → main → tag zork-26.10.0
               │
               ├─► auto-release.yml  (cria a release em github.com)
-              │
-              └─► build-iso.yml     (build do ISO, anexa assets)
+              ├─► build-iso.yml     (build do ISO, anexa assets)
+              └─► ppa-publish.yml   (build/publica os .deb, anexa assets)
 ```
 
 ## Variáveis
 
 - `ZORK_VERSION` — versão do ISO (default `26.10.0`)
-- `LIQORIX_TAG` — tag do kernel (fixo em `7.3-2`)
-- `UBUNTU_VERSION` — versão do Ubuntu base (fixo em `26.10`)
+- `UBUNTU_VERSION` — `26.10` ("Stonking")
+- `LIQUORIX_VERSION` — `7.3-17ubuntu1~stonking` (repositório `liquorix.net/ubuntu`)
 
 ## Automação de site
 
@@ -43,4 +43,4 @@ Para ISOs de produção, considere:
 
 - Rodar `build-iso.yml` num runner self-hosted (2 CPU, 16 GB RAM, 50 GB disco)
 - Assinar os `.deb` e o ISO com GPG
-- Publicar o site em um domínio próprio (fora do `*.github.io`)
+- Publicar o site em um domínio próprio (para trocar, edite `website/CNAME`)

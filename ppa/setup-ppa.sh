@@ -1,79 +1,43 @@
 #!/usr/bin/env bash
 # ppa/setup-ppa.sh
 #
-# Creates the Launchpad PPA for ZORK-MAINLINE kernel packages and
-# adds the corresponding repository to this machine.
+# Configures the external Liquorix Ubuntu repository (26.10 "stonking")
+# so that the ZORK kernel packages can be installed and updated via apt.
 #
-# Prerequisites:
-#   - A Launchpad account (personal PPA: `~<your-launchpad-username>`)
-#   - `launchpadlib` (python3-launchpadlib) or the `launchpad` CLI
-#   - The .deb files already built in build/debs/
+# ZORK's own .deb packages are published as GitHub Release assets —
+# see ppa/push-release.sh and ppa/README.md.
 #
 # Usage:
-#   ./ppa/setup-ppa.sh
-#
-# This is a one-time setup. Subsequent uploads use ppa/push-release.sh.
+#   sudo ./ppa/setup-ppa.sh
 set -euo pipefail
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-ROOT="$(cd "$HERE/.." && pwd)"
+[ "$(id -u)" -eq 0 ] || {
+  echo "ERROR: run as root (sudo ./ppa/setup-ppa.sh)" >&2
+  exit 1
+}
 
-# --- Configuration ---
-# Edit these to match your Launchpad account.
-LAUNCHPAD_USER="${LP_USER:-sanehyuke}"
-PPA_NAME="p:zork-mainline"
-DISTRO_SERIES="questing"   # Ubuntu 26.10 codename
+DISTRO_CODENAME="${DISTRO_CODENAME:-stonking}"
+KEYRING="/usr/share/keyrings/liquorix-archive-keyring.gpg"
+SOURCES="/etc/apt/sources.list.d/liquorix.list"
 
-echo "==> PPA setup for: ${PPA_NAME} (distro: ${DISTRO_SERIES})"
-echo "    Launchpad user: ${LAUNCHPAD_USER}"
+echo "==> Setting up Liquorix repository for Ubuntu ${DISTRO_CODENAME}"
 
-# 1. Check dependencies
-if ! python3 -c "import launchpadlib" 2>/dev/null; then
-  echo "Installing python3-launchpadlib..."
-  apt-get install -y python3-launchpadlib 2>/dev/null || \
-    pip3 install launchpadlib
-fi
+apt-get update
+apt-get install -y --no-install-recommends curl ca-certificates gpg
 
-# 2. Create the PPA (idempotent — safe to re-run)
-python3 - <<PY
-from launchpadlib.launchpad import LPApp
-lp = LPApp.login(
-    version="devel",
-    host="https://api.launchpad.net",
-    root="zork-mainline",
-)
-# The personal PPA (p:...) is auto-created on first `+publish`.
-# Here we just verify the user can see it.
-user = lp.people["${LAUNCHPAD_USER}"]
-print(f"Launchpad user OK: ${LAUNCHPAD_USER}")
-PY
+echo "==> Importing Liquorix GPG key"
+curl -fL "https://liquorix.net/liquorix-keyring.gpg" \
+  | gpg --dearmor -o "$KEYRING"
+chmod 644 "$KEYRING"
 
-# 3. Build a launchpad signing keypair if none exists
-#    (skipped if you already have a `launchpad-api-ubuntu-` key)
-KEY_PAIR_DIR="$HOME/.launchpadlib"
-if [ ! -d "$KEY_PAIR_DIR" ]; then
-  mkdir -p "$KEY_PAIR_DIR"
-  echo "No existing launchpad signing keys. Run the interactive:"
-  echo "  launchpadlib --api-version devel"
-  echo "  (or use 'launchpad' web UI → your name → PPA → + publish → upload a file)"
-fi
-
-# 4. Add the PPA to this machine
-if ! grep -qs "^deb https://ppa.launchpad.net/${LAUNCHPAD_USER}/zork-mainline/ubuntu" \
-     /etc/apt/sources.list.d/zork-mainline.list 2>/dev/null; then
-  echo "==> Adding PPA to /etc/apt/sources.list.d/zork-mainline.list"
-  sudo tee /etc/apt/sources.list.d/zork-mainline.list >/dev/null <<EOF
-deb https://ppa.launchpad.net/${LAUNCHPAD_USER}/zork-mainline/ubuntu ${DISTRO_SERIES} main
+echo "==> Adding ${SOURCES}"
+cat > "$SOURCES" <<EOF
+deb [signed-by=${KEYRING}] https://liquorix.net/ubuntu ${DISTRO_CODENAME} main
 EOF
 
-  echo "==> Importing the PPA signing key"
-  sudo apt-key adv --keyserver keyserver.ubuntu.com --fetch-key \
-    "https://keyserver.ubuntu.com/pks/lookup?op=get&fingerprint=on&search=$(launchpadlib-fingerprints 2>/dev/null || echo ZORKMAINLINE)" \
-    || sudo add-apt-repository ppa:zork-mainline/zork
-fi
-
-sudo apt-get update
-echo "==> PPA is now available: ppa:zork-mainline/zork (for ${DISTRO_SERIES})"
+apt-get update
+echo "==> Liquorix kernel packages available:"
+apt-cache policy linux-image-liquorix-amd64 | head -n 6
 echo ""
-echo "Use ppa/push-release.sh to upload a release:"
-echo "  ./ppa/push-release.sh build/debs/"
+echo "ZORK packages are distributed via GitHub Releases:"
+echo "  https://github.com/SaneHyuke/ZORK-MAINLINE/releases"

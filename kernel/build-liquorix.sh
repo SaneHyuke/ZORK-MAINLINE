@@ -40,7 +40,7 @@ cd "$WORK/kernel"
 # If the wrapper is missing, fall back to the classic kernel build.
 if [ -f "build-debs.sh" ]; then
   echo "==> Using upstream build-debs.sh"
-  bash build-debs.sh "$LIQORIX_TAG" 2>/dev/null || \
+  bash build-debs.sh "$LIQORIX_TAG" || \
   {
     echo "==> Upstream wrapper failed; building manually"
     make -j"$JOBS" olddefconfig
@@ -74,10 +74,9 @@ Section: kernel
 Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
 Architecture: all
 Version: 7.3-2
-Depends:
-  linux-image-liquorix=7.3-2
+Depends: linux-image-liquorix-amd64
 Description: ZORK-MAINLINE kernel metapackage
- Selects the Liquorix 7.3-2 kernel for ZORK-MAINLINE.
+ Selects the Liquorix kernel for ZORK-MAINLINE.
 EOF
 dpkg-deb --build --root-owner-group "$PKG" \
   "$OUT/zork-kernel_7.3-2_all.deb"

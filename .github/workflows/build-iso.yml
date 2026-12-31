@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      ZORK_VERSION: ${{ github.event.inputs.version || '26.10.0' }}
+      ZORK_VERSION: ${{ inputs.version || vars.ZORK_VERSION || '26.10.0' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,12 +50,18 @@ jobs:
       - name: Baixar Kernel Liquorix (Binários)
         run: |
           mkdir -p build/kernel
-          # Baixa os pacotes do kernel versão 7.3.2-11 diretamente do servidor do Liquorix
-          curl -L -o build/kernel/linux-image-liquorix-amd64.deb https://liquorix.net/debian/pool/main/l/linux-liquorix/linux-image-liquorix-amd64_7.3.2-11.1~noble_amd64.deb || \
-          curl -L -o build/kernel/linux-image-liquorix-amd64.deb https://liquorix.net/debian/pool/main/l/linux-liquorix/linux-image-liquorix-amd64_7.3.2-11~noble_amd64.deb
-          
-          curl -L -o build/kernel/linux-headers-liquorix-amd64.deb https://liquorix.net/debian/pool/main/l/linux-liquorix/linux-headers-liquorix-amd64_7.3.2-11.1~noble_amd64.deb || \
-          curl -L -o build/kernel/linux-headers-liquorix-amd64.deb https://liquorix.net/debian/pool/main/l/linux-liquorix/linux-headers-liquorix-amd64_7.3.2-11~noble_amd64.deb
+          # Repositório Ubuntu do Liquorix para 26.10 (stonking)
+          POOL="https://liquorix.net/ubuntu/pool/main/l/linux-liquorix"
+          KVER="7.3-17ubuntu1~stonking"
+          for pkg in \
+            linux-image-liquorix-amd64 \
+            linux-headers-liquorix-amd64 \
+            linux-image-7.3.11-1-liquorix-amd64 \
+            linux-headers-7.3.11-1-liquorix-amd64; do
+            curl -fL --retry 3 -o "build/kernel/${pkg}.deb" \
+              "${POOL}/${pkg}_${KVER}_amd64.deb"
+          done
+          ls -lh build/kernel/
 
 
 
@@ -67,7 +73,7 @@ jobs:
       - name: Build ZORK desktop ISO
         run: |
           chmod +x build/zork-builder.sh
-          ./build/zork-builder.sh build/dist
+          sudo ./build/zork-builder.sh build/dist
 
       - name: Compute SHA256
         run: |
@@ -97,7 +103,7 @@ jobs:
       - name: Download ISO artifact
         uses: actions/download-artifact@v4
         with:
-          name: zork-iso-${{ vars.ZORK_VERSION || '26.10.0' }}
+          name: zork-iso-${{ inputs.version || vars.ZORK_VERSION || '26.10.0' }}
           path: release-assets
 
       - name: Create GitHub Release

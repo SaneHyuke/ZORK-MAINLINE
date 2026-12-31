@@ -2,13 +2,13 @@
 # build/zork-builder.sh — Master build script
 #
 # Produces a bootable ZORK-MAINLINE ISO based on:
-#   - Ubuntu 26.10 (Questing) desktop-base
-#   - Liquorix 7.3-2 kernel
+#   - Ubuntu 26.10 (Stonking) desktop-base
+#   - Liquorix kernel (binary debs pre-downloaded into build/kernel/)
 #   - KDE Plasma 6.8
 #   - ZORK optimizations
 #
 # Usage:
-#   ./build/zork-builder.sh [output-dir]
+#   sudo ./build/zork-builder.sh [output-dir]
 #
 # The script orchestrates:
 #   1. Downloading the Ubuntu 26.10 desktop-base ISO
@@ -20,10 +20,14 @@
 # Requirements:
 #   - Ubuntu 24.04+ host (or a QEMU/KVM VM with the same base)
 #   - ~50 GB free disk space
-#   - Network access
-#   - Tools: debootstrap, genisoimage, xorriso, squashfs-tools,
-#     dosfstools, e2fsprogs
+#   - Network access, root privileges (sudo)
+#   - Tools: xorriso, squashfs-tools, dosfstools, e2fsprogs, curl, dpkg-deb
 set -euo pipefail
+
+[ "$(id -u)" -eq 0 ] || {
+  echo "ERROR: this script must be run as root (sudo ./build/zork-builder.sh)" >&2
+  exit 1
+}
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
@@ -32,14 +36,13 @@ WORK="$(mktemp -d /tmp/zork-build-XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 
 UBUNTU_VERSION="26.10"
-UBUNTU_CODENAME="questing"
+UBUNTU_CODENAME="stonking"
 UBUNTU_BASE="ubuntu-26.10-desktop-amd64.iso"
 UBUNTU_MIRROR="https://releases.ubuntu.com"
 
 echo "============================================================"
 echo " ZORK-MAINLINE ISO builder"
 echo " Base: Ubuntu ${UBUNTU_VERSION} (${UBUNTU_CODENAME})"
-echo " Kernel: Liquorix 7.3-2"
 echo " Desktop: KDE Plasma 6.8"
 echo "============================================================"
 
@@ -56,22 +59,16 @@ curl -fL --retry 3 -o "$BASE_ISO" \
 echo "    Downloaded $(du -h "$BASE_ISO" | cut -f1)"
 
 # ----------------------------------------------------------------
-# 2. Mount and extract the ISO
+# 2. Extract the ISO and prepare the root filesystem
 # ----------------------------------------------------------------
 echo "==> [2/6] Extracting ISO and preparing root filesystem"
 mkdir -p "$WORK/iso"
-mount -o loop "$BASE_ISO" "$WORK/iso" || {
-  # Fallback: use xorriso if loop-mount is not permitted
-  xorriso -osirrox on -indev "$BASE_ISO" -extract / "$WORK/iso" 2>/dev/null || {
-    echo "ERROR: cannot mount or extract the base ISO" >&2
-    exit 1
-  }
-}
+xorriso -osirrox on -indev "$BASE_ISO" -extract / "$WORK/iso"
 
 mkdir -p "$WORK/rootfs"
 # Extract the squashfs root filesystem
 SQUASH_PATH=""
-for cand in "$WORK/iso/casperovl" "$WORK/iso/live" "$WORK/iso"; do
+for cand in "$WORK/iso/casper" "$WORK/iso/live" "$WORK/iso"; do
   if [ -f "$cand/filesystem.squashfs" ]; then
     SQUASH_PATH="$cand/filesystem.squashfs"
     break
@@ -92,56 +89,50 @@ echo "==> [3/6] chroot and install ZORK packages"
 
 # Bind-mount essential /dev and /proc for apt inside the chroot
 for p in dev dev/pts proc sys run; do
-  mkdir -p "$WORK/chroot/$p"
-  mount --bind "/$p" "$WORK/chroot/$p"
+  mkdir -p "$WORK/rootfs/$p"
+  mount --bind "/$p" "$WORK/rootfs/$p"
 done
 
 # Copy ZORK artifacts into the chroot
-mkdir -p "$WORK/chroot/zork"
-cp -r "$ROOT/kernel" "$WORK/chroot/zork/kernel"
-cp -r "$ROOT/zork-optimizations" "$WORK/chroot/zork/zork-optimizations"
-cp -r "$ROOT/installer" "$WORK/chroot/zork/installer"
-cp -r "$ROOT/logo" "$WORK/chroot/zork/logo"
+mkdir -p "$WORK/rootfs/zork/packages"
+cp -r "$ROOT/installer" "$WORK/rootfs/zork/installer"
+cp -r "$ROOT/logo" "$WORK/rootfs/zork/logo"
 
-# Build the kernel debs first (this may take 20-40 minutes)
-if [ ! -d "$ROOT/build/kernel" ] || [ -z "$(ls -A "$ROOT/build/kernel"/*.deb 2>/dev/null)" ]; then
-  echo "    Building Liquorix 7.3-2 kernel debs (this may take a while)..."
-  "$ROOT/kernel/build-liquorix.sh" "$ROOT/build/kernel"
+# Kernel debs are pre-downloaded (see build-iso.yml / ppa-publish.yml)
+if ! compgen -G "$ROOT/build/kernel/*.deb" >/dev/null; then
+  echo "ERROR: no kernel .deb in $ROOT/build/kernel — download the Liquorix debs first" >&2
+  exit 1
 fi
-cp "$ROOT/build/kernel"/*.deb "$WORK/chroot/zork/packages/" 2>/dev/null || true
+cp "$ROOT/build/kernel"/*.deb "$WORK/rootfs/zork/packages/"
 
 # Build the ZORK metapackage debs
 if [ ! -d "$ROOT/build/debs" ] || [ -z "$(ls -A "$ROOT/build/debs"/*.deb 2>/dev/null)" ]; then
   "$ROOT/installer/build-debs.sh" "$ROOT/build/debs"
 fi
-cp "$ROOT/build/debs"/*.deb "$WORK/chroot/zork/packages/"
+cp "$ROOT/build/debs"/*.deb "$WORK/rootfs/zork/packages/"
 
 # chroot and run apt
 echo "    chroot: apt-get update + install ZORK packages"
-chroot "$WORK/chroot" /bin/bash -c '
+chroot "$WORK/rootfs" /bin/bash -c '
   export DEBIAN_FRONTEND=noninteractive
   apt-get update
-  apt-get install -y --no-install-recommends debootstrap
   cd /zork/packages
   dpkg -i *.deb 2>&1 || true
-  apt-get install -y -f 2>&1 || true
+  apt-get install -y -f 2>&1
   # Apply ZORK branding
   /zork/installer/installer-branding.sh
-  # Install the Liquorix kernel
-  apt-get install -y linux-image-liquorix 2>&1 || true
 '
 echo "    chroot: done"
 
 # Clean up
-for p in dev dev/pts proc sys run; do
-  umount "$WORK/chroot/$p" 2>/dev/null || true
+for p in run sys proc dev/pts dev; do
+  umount "$WORK/rootfs/$p" 2>/dev/null || true
 done
 
 # ----------------------------------------------------------------
 # 4. Re-pack the squashfs
 # ----------------------------------------------------------------
 echo "==> [4/6] Repacking the root filesystem"
-mkdir -p "$WORK/iso/casper"
 mksquashfs "$WORK/rootfs" "$WORK/iso/casper/filesystem.squashfs" -comp zstd
 echo "    New squashfs: $(du -h "$WORK/iso/casper/filesystem.squashfs" | cut -f1)"
 
@@ -166,15 +157,19 @@ echo "==> [6/6] Building the final ISO"
 
 ISO_OUT="$OUT/zork-${UBUNTU_VERSION}-desktop-amd64.iso"
 
-# Use genisoimage for a hybrid ISO (bootable on BIOS and UEFI)
-genisoimage -o "$ISO_OUT" \
+BOOT_ARGS=()
+if [ -f "$WORK/iso/boot/grub/i386-pc/eltorito.img" ]; then
+  BOOT_ARGS+=(-b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table)
+fi
+if [ -f "$WORK/iso/EFI/boot/bootx64.efi" ]; then
+  BOOT_ARGS+=(-eltorito-alt-boot -e EFI/boot/bootx64.efi -no-emul-boot)
+fi
+
+# Hybrid ISO (bootable on BIOS and UEFI)
+xorriso -as genisoimage -o "$ISO_OUT" \
   -r -V "ZORK_26.10" \
   -J -joliet-long \
-  -graft-points \
-    "iso=$WORK/iso" \
-    "boot.catalog=$WORK/iso/boot.catalog" \
-    "boot.image:$WORK/iso/boot.img" \
-    "boot.catalog:$WORK/iso/boot.catalog" \
+  "${BOOT_ARGS[@]}" \
   "$WORK/iso"
 
 echo ""

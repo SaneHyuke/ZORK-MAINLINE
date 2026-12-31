@@ -1,16 +1,16 @@
-# ZORK-MAINLINE — GitHub Actions: PPA publish
+# ZORK-MAINLINE — GitHub Actions: publish .deb packages
 #
-# Publishes the built ZORK .deb packages to the Launchpad PPA
-# p:zork-mainline (questing pocket).
+# Builds the ZORK metapackage debs, downloads the matching Liquorix
+# binary kernel debs, and publishes everything as GitHub Release assets.
+#
+# NOTE: Launchpad PPAs do not accept binary-only .deb uploads — they
+# require a signed source package (`.dsc`/`.changes`) built by Launchpad.
+# No Launchpad credentials or GPG key are configured in this repository,
+# so CI publishes to GitHub Releases instead.
 #
 # Triggered by:
 #   - tag `zork-*` (after the ISO build completes)
 #   - manual `workflow_dispatch`
-#
-# Required repository secrets:
-#   LP_USER — Launchpad username
-#   LP_PASS — Launchpad API password (generate at launchpad.net →
-#             User → API Credentials → Add credential)
 
 name: ppa-publish
 
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ppa-${{ github.ref }}
@@ -39,13 +39,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            debhelper launchpad-publish \
-            python3-launchpadlib gpg
+            curl ca-certificates dpkg-dev
 
-      - name: Build kernel debs
+      - name: Download Liquorix kernel debs
         run: |
-          chmod +x kernel/build-liquorix.sh
-          ./kernel/build-liquorix.sh build/kernel
+          mkdir -p build/kernel
+          POOL="https://liquorix.net/ubuntu/pool/main/l/linux-liquorix"
+          KVER="7.3-17ubuntu1~stonking"
+          for pkg in \
+            linux-image-liquorix-amd64 \
+            linux-headers-liquorix-amd64 \
+            linux-image-7.3.11-1-liquorix-amd64 \
+            linux-headers-7.3.11-1-liquorix-amd64; do
+            curl -fL --retry 3 -o "build/kernel/${pkg}.deb" \
+              "${POOL}/${pkg}_${KVER}_amd64.deb"
+          done
+          ls -lh build/kernel/
 
       - name: Build metapackage debs
         run: |
@@ -58,10 +67,19 @@ jobs:
           cp build/kernel/*.deb build/debs/*.deb build/ppa/
           ls -lh build/ppa/
 
-      - name: Publish to PPA
-        env:
-          LP_USER: ${{ secrets.LP_USER }}
-          LP_PASS: ${{ secrets.LP_PASS }}
-        run: |
-          chmod +x ppa/push-release.sh
-          ./ppa/push-release.sh build/ppa/
+      - name: Upload deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zork-debs
+          path: build/ppa/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach debs to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/zork-')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: build/ppa/*.deb
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
