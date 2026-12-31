@@ -3,6 +3,7 @@
 | Arquivo | Gatilho | O que faz |
 |---|---|---|
 | `build-iso.yml` | manual / tag `zork-*` | Compila o ISO completo e anexa em release |
+| `publish-iso-gofile.yml` | manual | Baixa um artifact ISO já pronto, sobe para o Gofile e atualiza a release com o link |
 | `ppa-publish.yml` | manual / tag `zork-*` | Baixa o kernel Liquorix, compila os metapacotes e publica os `.deb` na Release |
 | `auto-release.yml` | tag `zork-*` | Cria a release automaticamente |
 | `deploy-website.yml` | push em `main` (mudanças em `website/` ou `logo/`) | Publica o site no GitHub Pages |

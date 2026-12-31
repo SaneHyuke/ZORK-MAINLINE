@@ -1,0 +1,103 @@
+# ZORK-MAINLINE — GitHub Actions: Release ISO via Gofile
+#
+# Downloads an already-built ISO artifact from a previous `build-iso` run,
+# uploads the ISO to Gofile (free hosting), publishes the download link
+# to the GitHub Release, and attaches SHA256SUMS.
+#
+# Triggered manually via `workflow_dispatch`.
+#
+# Optional repository secret:
+#   GOFILE_TOKEN — Gofile API token to link uploads to your account.
+
+name: release-gofile
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Run ID do build-iso que gerou o artifact da ISO"
+        required: true
+        default: "52895306267"
+      artifact_name:
+        description: "Nome do artifact da ISO"
+        required: true
+        default: "zork-iso-26.10.0"
+      release_tag:
+        description: "Tag da GitHub Release para atualizar/criar"
+        required: true
+        default: "zork-26.10.0"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-gofile-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check runner disk space
+        run: df -h
+
+      - name: Download ISO artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: release-assets
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: List downloaded assets
+        run: ls -lh release-assets/
+
+      - name: Upload ISO to Gofile
+        id: gofile
+        env:
+          GOFILE_TOKEN: ${{ secrets.GOFILE_TOKEN }}
+        run: |
+          ISO_FILE="$(find release-assets -maxdepth 2 -type f -name '*.iso' -print -quit)"
+          if [ -z "$ISO_FILE" ]; then
+            echo "ERROR: no .iso file found in release-assets/" >&2
+            exit 1
+          fi
+          chmod +x scripts/upload-gofile.sh
+          URL="$(./scripts/upload-gofile.sh "$ISO_FILE")"
+          {
+            echo "## ISO publicada no Gofile"
+            echo ""
+            echo "- **Arquivo**: \`$(basename "$ISO_FILE")\`"
+            echo "- **Link**: $URL"
+            echo "- **Release**: \`${{ inputs.release_tag }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: "ZORK-MAINLINE ${{ inputs.release_tag }}"
+          body: |
+            ## ZORK-MAINLINE — ${{ inputs.release_tag }}
+
+            - **Base**: Ubuntu 26.10 "Stonking"
+            - **Kernel**: Liquorix 7.3-17ubuntu1~stonking
+            - **Desktop**: KDE Plasma 6.8
+            - **Optimizations**: tuned profiles, CPU governor, sysctls, KWin effects
+            - **Download ISO (6,7 GB)**: ${{ steps.gofile.outputs.url }}
+
+            O ISO é hospedado no Gofile (GitHub Releases limita assets a 2 GB).
+            Os pacotes `.deb` e o arquivo `SHA256SUMS` ficam anexados nesta release.
+
+            Verifique o download:
+            ```bash
+            sha256sum -c SHA256SUMS
+            ```
+          files: release-assets/SHA256SUMS
+          draft: false
+          prerelease: ${{ contains(inputs.release_tag, '-rc') }}
