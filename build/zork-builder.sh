@@ -150,8 +150,11 @@ done
 echo "==> [4/6] Repacking the root filesystem"
 # ISO9660 limits a single file to 4 GiB; xz + x86 BCJ keeps the squashfs
 # below that limit (the Ubuntu 26.10 base uses xz as well).
+# -noappend is required: the extracted ISO already contains a squashfs,
+# and mksquashfs would otherwise append to it and ignore all options.
+rm -f "$WORK/iso/$SQUASH_REL"
 mksquashfs "$WORK/rootfs" "$WORK/iso/$SQUASH_REL" \
-  -comp xz -Xbcj x86 -b 1M
+  -noappend -comp xz -Xbcj x86 -b 1M
 SQUASH_BYTES="$(stat -c %s "$WORK/iso/$SQUASH_REL")"
 echo "    New squashfs: $(du -h "$WORK/iso/$SQUASH_REL" | cut -f1)"
 if [ "$SQUASH_BYTES" -ge 4294967296 ]; then
