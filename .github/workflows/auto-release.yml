@@ -1,10 +1,8 @@
 # ZORK-MAINLINE — GitHub Actions: Auto-release
 #
-# When a developer pushes a tag `zork-X.Y.Z`, this workflow
-# creates a release, builds the ISO, and attaches it to the release.
-#
-# Triggered by tag pushes that start with `zork-`.
-# The ISO build job is re-used from build-iso.yml.
+# When a developer pushes a tag `zork-X.Y.Z`, this workflow creates
+# the GitHub Release. The ISO and .deb assets are attached by the
+# `build-iso` and `ppa-publish` workflows.
 
 name: auto-release
 
@@ -12,6 +10,12 @@ on:
   push:
     tags:
       - 'zork-*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tag to create the release for"
+        required: true
+        default: "zork-26.10.0"
 
 permissions:
   contents: write
@@ -23,11 +27,11 @@ jobs:
       - name: Create release from tag
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: "ZORK-MAINLINE ${{ github.ref_name }}"
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'zork-26.10.0' }}
+          name: "ZORK-MAINLINE ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'zork-26.10.0' }}"
           body: |
-            Auto-release triggered by tag `${{ github.ref_name }}`.
+            Auto-release for `${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name || 'zork-26.10.0' }}`.
 
-            See the **build-iso** workflow for the ISO asset.
+            ISO and `.deb` assets are attached by **build-iso** and **ppa-publish**.
           draft: false
-          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          prerelease: ${{ contains(github.ref_type == 'tag' && github.ref_name || inputs.tag_name, '-rc') }}
