@@ -1,7 +1,7 @@
 Package: zork-desktop
 Priority: optional
 Section: zork
-Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
+Maintainer: Sane Hyuke
 Architecture: all
 Version: 26.10.0
 Depends: zork-minimal,

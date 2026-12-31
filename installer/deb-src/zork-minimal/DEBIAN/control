@@ -1,7 +1,7 @@
 Package: zork-minimal
 Priority: required
 Section: zork
-Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
+Maintainer: Sane Hyuke
 Architecture: amd64
 Version: 26.10.0
 Depends: plasma-desktop,

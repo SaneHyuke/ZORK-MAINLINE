@@ -71,7 +71,7 @@ cat > "$PKG/DEBIAN/control" <<EOF
 Package: zork-kernel
 Priority: required
 Section: kernel
-Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
+Maintainer: Sane Hyuke
 Architecture: all
 Version: 7.3-2
 Depends: linux-image-liquorix-amd64
