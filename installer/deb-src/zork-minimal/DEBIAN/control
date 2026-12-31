@@ -4,8 +4,7 @@ Section: zork
 Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
 Architecture: amd64
 Version: 26.10.0
-Depends:
-  plasma-desktop,
+Depends: plasma-desktop,
   plasma-workspace,
   kwin,
   kwin-wayland,

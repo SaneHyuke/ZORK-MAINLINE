@@ -4,7 +4,6 @@ Section: zork
 Maintainer: ZORK-MAINLINE Team <team@zork-mainline.dev>
 Architecture: all
 Version: 26.10.0
-Depends:
-  zork-desktop
+Depends: zork-desktop
 Description: ZORK-MAINLINE metapackage
  Installs the complete ZORK-MAINLINE desktop experience.
