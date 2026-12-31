@@ -110,6 +110,26 @@ jobs:
           name: zork-iso-${{ inputs.version || vars.ZORK_VERSION || '26.10.0' }}
           path: release-assets
 
+      - name: Publish ISO to external storage
+        env:
+          RCLONE_CONFIG_B64: ${{ secrets.RCLONE_CONFIG }}
+          RCLONE_REMOTE: ${{ vars.RCLONE_REMOTE }}
+          RCLONE_PATH: ${{ vars.RCLONE_PATH }}
+        run: |
+          if [ -z "$RCLONE_CONFIG_B64" ] || [ -z "$RCLONE_REMOTE" ]; then
+            echo "::warning::External ISO mirror not configured (RCLONE_CONFIG / RCLONE_REMOTE) — skipping upload."
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y rclone
+          mkdir -p "$HOME/.config/rclone"
+          echo "$RCLONE_CONFIG_B64" | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          rclone copyto release-assets/zork-26.10-desktop-amd64.iso \
+            "${RCLONE_REMOTE}/${RCLONE_PATH}/zork-26.10-desktop-amd64.iso" --transfers=1
+          rclone copyto release-assets/SHA256SUMS \
+            "${RCLONE_REMOTE}/${RCLONE_PATH}/SHA256SUMS"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -122,14 +142,14 @@ jobs:
             - **Kernel**: Liquorix 7.3-17ubuntu1~stonking
             - **Desktop**: KDE Plasma 6.8
             - **Optimizations**: tuned profiles, CPU governor, sysctls, KWin effects
+            - **Download ISO (6,7 GB)**: ${{ vars.ISO_PUBLIC_URL || 'mirror externo ainda não configurado — use o artifact do workflow' }}
 
-            Verify the ISO:
+            O ISO é publicado em armazenamento externo (GitHub Releases limita assets a 2 GB).
+            Anexamos aqui apenas `SHA256SUMS` para verificação:
             ```bash
             sha256sum -c SHA256SUMS
             ```
 
-          files: |
-            release-assets/zork-26.10-desktop-amd64.iso
-            release-assets/SHA256SUMS
+          files: release-assets/SHA256SUMS
           draft: false
           prerelease: false

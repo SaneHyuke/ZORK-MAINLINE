@@ -43,6 +43,13 @@ jobs:
           mkdir -p website/images
           cp logo/dist/*.png website/images/ || true
 
+      - name: Set ISO download URL
+        env:
+          ISO_PUBLIC_URL: ${{ vars.ISO_PUBLIC_URL }}
+        run: |
+          URL="${ISO_PUBLIC_URL:-https://github.com/SaneHyuke/ZORK-MAINLINE/releases}"
+          sed -i "s|__ISO_DOWNLOAD_URL__|${URL}|g" website/index.html
+
       - name: Set up Pages
         uses: actions/configure-pages@v5
         with:

@@ -37,6 +37,25 @@ dispara `deploy-website.yml`, que:
 O CNAME fica em `website/CNAME` — para trocar o domínio,
 basta editar esse arquivo e forçar um deploy.
 
+## Espelhamento do ISO (armazenamento externo)
+
+GitHub Releases limita assets a **2 GB**, então o ISO (~6,7 GB) é
+publicado em armazenamento externo via `rclone` no job `release` do
+`build-iso.yml`. O Release recebe apenas `SHA256SUMS` e o link externo;
+o site usa o mesmo link no botão **Download**.
+
+Configuração no repositório (Settings → Secrets and variables → Actions):
+
+| Nome | Tipo | Descrição |
+|---|---|---|
+| `RCLONE_CONFIG` | Secret | `base64` do `rclone.conf` (R2, B2, S3, SFTP/SourceForge, etc.) |
+| `RCLONE_REMOTE` | Variable | Nome do remote no `rclone.conf` (ex.: `r2`, `b2`, `sourceforge`) |
+| `RCLONE_PATH` | Variable | Caminho no remote (ex.: `zork-mainline/26.10`) |
+| `ISO_PUBLIC_URL` | Variable | URL pública do ISO (ex.: `https://downloads.zork-mainline.dev/zork-26.10-desktop-amd64.iso`) |
+
+Sem essas configurações, o workflow avisa e pula o upload externo;
+o ISO continua disponível como artifact do job `build` por 30 dias.
+
 ## Produção
 
 Para ISOs de produção, considere:
