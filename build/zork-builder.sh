@@ -148,10 +148,18 @@ done
 # 4. Re-pack the squashfs
 # ----------------------------------------------------------------
 echo "==> [4/6] Repacking the root filesystem"
-mksquashfs "$WORK/rootfs" "$WORK/iso/$SQUASH_REL" -comp zstd
+# ISO9660 limits a single file to 4 GiB; xz + x86 BCJ keeps the squashfs
+# below that limit (the Ubuntu 26.10 base uses xz as well).
+mksquashfs "$WORK/rootfs" "$WORK/iso/$SQUASH_REL" \
+  -comp xz -Xbcj x86 -b 1M
+SQUASH_BYTES="$(stat -c %s "$WORK/iso/$SQUASH_REL")"
 echo "    New squashfs: $(du -h "$WORK/iso/$SQUASH_REL" | cut -f1)"
+if [ "$SQUASH_BYTES" -ge 4294967296 ]; then
+  echo "ERROR: squashfs exceeds the 4 GiB ISO9660 file limit" >&2
+  exit 1
+fi
 if [ -f "$SQUASH_SIZE_FILE" ]; then
-  stat -c %s "$WORK/iso/$SQUASH_REL" > "$SQUASH_SIZE_FILE"
+  echo "$SQUASH_BYTES" > "$SQUASH_SIZE_FILE"
 fi
 
 # ----------------------------------------------------------------
@@ -189,7 +197,7 @@ fi
 
 # Hybrid ISO (bootable on BIOS and UEFI)
 xorriso -as genisoimage -o "$ISO_OUT" \
-  -r -V "ZORK_26.10" \
+  -r -V "ZORK_26_10" \
   -J -joliet-long \
   "${BOOT_ARGS[@]}" \
   "$WORK/iso"
