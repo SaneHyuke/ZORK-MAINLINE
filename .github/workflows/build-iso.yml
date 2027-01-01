@@ -12,8 +12,19 @@ on:
         required: true
         default: "zork-26.10.0"
   push:
+    branches:
+      - main
     tags:
       - 'zork-*'
+    paths:
+      - '.github/workflows/build-iso.yml'
+      - 'branding/**'
+      - 'build/zork-*.sh'
+      - 'installer/**'
+      - 'scripts/update-iso-checksums.py'
+      - 'scripts/upload-gofile.sh'
+      - 'tests/**'
+      - 'zork-optimizations/**'
 
 permissions:
   contents: write
@@ -67,6 +78,7 @@ jobs:
 
   release:
     needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/zork-')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

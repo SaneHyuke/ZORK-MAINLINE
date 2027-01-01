@@ -26,6 +26,8 @@ Instale `xorriso squashfs-tools python3-pil librsvg2-bin fonts-dejavu-core cpio 
 
 O script verifica o SHA256 da imagem oficial, preserva o sistema base e os dados de boot híbrido e adiciona uma camada ZORK. O Calamares instala a base e a camada em sequência. O resultado inclui a ISO e `SHA256SUMS`. Reserve cerca de 40 GB livres. O diretório temporário é preservado e seu caminho é exibido. Use `BASE_ISO` para uma cópia local já baixada e `ZORK_REMIX_WORK` para escolher o diretório de trabalho. `BASE_SHA256` permite informar o hash esperado.
 
+O workflow `build-iso` gera um artifact ao receber alterações na construção ou nos temas na branch `main`. Em **Actions**, abra a execução concluída e baixe `zork-iso-26.10.0`. Para publicar a release no armazenamento configurado, execute o workflow manualmente ou envie uma tag `zork-*`.
+
 ### Construção com chroot
 
 Para instalar os metapacotes ZORK e, opcionalmente, o kernel Liquorix no sistema instalado, use um host Linux com root e permissão de montagem.
