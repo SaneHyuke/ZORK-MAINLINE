@@ -42,10 +42,12 @@ jobs:
             curl ca-certificates dpkg-dev
 
       - name: Download Liquorix kernel debs
+        env:
+          LIQUORIX_VERSION: ${{ vars.LIQUORIX_VERSION || '7.3-17ubuntu1~stonking' }}
         run: |
           mkdir -p build/kernel
           POOL="https://liquorix.net/ubuntu/pool/main/l/linux-liquorix"
-          KVER="7.3-17ubuntu1~stonking"
+          KVER="$LIQUORIX_VERSION"
           for pkg in \
             linux-image-liquorix-amd64 \
             linux-headers-liquorix-amd64 \

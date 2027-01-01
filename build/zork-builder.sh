@@ -64,8 +64,8 @@ extract_iso /casper/filesystem.squashfs "$WORK/base.squashfs"
 extract_iso /casper/vmlinuz "$WORK/vmlinuz"
 extract_iso /.disk/casper-uuid-generic "$WORK/base-uuid"
 extract_iso /md5sum.txt "$WORK/base-md5sum.txt"
-unsquashfs -no-progress -d "$FS" "$WORK/base.squashfs"
-rm "$WORK/base.squashfs"
+unsquashfs -no-progress -processors "${SQUASH_JOBS:-1}" -d "$FS" "$WORK/base.squashfs"
+rm -f "$WORK/base.squashfs"
 
 echo "==> Gerando arte e pacotes ZORK"
 python3 "$ROOT/branding/render.py" "$WORK/art"
@@ -104,6 +104,19 @@ chmod +x "$FS/usr/sbin/policy-rc.d"
 echo "==> Instalando Plasma completo, Calamares e identidade ZORK"
 chroot "$FS" /bin/bash -euo pipefail <<'CHROOT'
 export DEBIAN_FRONTEND=noninteractive
+# Replace the live image's apt sources: it may retain a CD-ROM entry that
+# points to /cdrom, which is not mounted inside this chroot. Keep standard
+# Ubuntu 26.10 mirrors for package installation and for the installed system.
+rm -f /etc/apt/sources.list
+mkdir -p /etc/apt/sources.list.d
+find /etc/apt/sources.list.d -maxdepth 1 \( -type f -o -type l \) \
+    \( -name '*.list' -o -name '*.sources' \) -delete
+cat > /etc/apt/sources.list <<'SOURCES'
+deb http://archive.ubuntu.com/ubuntu stonking main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu stonking-updates main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu stonking-backports main restricted universe multiverse
+deb http://security.ubuntu.com/ubuntu stonking-security main restricted universe multiverse
+SOURCES
 apt-get update
 apt-get install -y kubuntu-desktop calamares calamares-settings-kubuntu sddm
 apt-get install -y /zork/packages/zork-*.deb
@@ -123,12 +136,44 @@ done
 [ -n "$kver" ] || { echo "Kernel live não encontrado em /boot." >&2; exit 1; }
 update-initramfs -u -k all
 CASPER_GENERATE_UUID=1 mkinitramfs -o /boot/zork-live-initrd "$kver"
+# Also build a live initrd for the Liquorix kernel, when it was installed,
+# so the pendrive GRUB menu can boot it directly from /casper.
+if [ -d /zork/kernel ]; then
+    liqkver=""
+    for image in /boot/vmlinuz-*-liquorix-*; do
+        if [ -f "$image" ]; then
+            liqkver="${image#/boot/vmlinuz-}"
+        fi
+    done
+    [ -n "$liqkver" ] || { echo "Kernel Liquorix não encontrado em /boot." >&2; exit 1; }
+    CASPER_GENERATE_UUID=1 mkinitramfs -o /boot/zork-live-initrd-liquorix "$liqkver"
+fi
 apt-get clean
 CHROOT
 
 cp "$FS/boot/zork-live-initrd" "$OVERLAY/casper-initrd.tmp"
 mkdir -p "$OVERLAY/casper"
 mv "$OVERLAY/casper-initrd.tmp" "$OVERLAY/casper/initrd"
+# Expose the Liquorix kernel on /casper so the pendrive GRUB menu shows it.
+liqkver=""
+for image in "$FS"/boot/vmlinuz-*-liquorix-*; do
+    if [ -f "$image" ]; then
+        liqkver="$(basename "$image")"
+        liqkver="${liqkver#vmlinuz-}"
+    fi
+done
+if [ -n "$liqkver" ]; then
+    [ -d "$FS/lib/modules/$liqkver" ] || { echo "Módulos do Liquorix ausentes em lib/modules/$liqkver." >&2; exit 1; }
+    [ -f "$FS/boot/zork-live-initrd-liquorix" ] || { echo "Initrd live do Liquorix não foi gerado." >&2; exit 1; }
+    cp "$FS/boot/vmlinuz-$liqkver" "$OVERLAY/casper/vmlinuz-liquorix"
+    cp "$FS/boot/zork-live-initrd-liquorix" "$OVERLAY/casper/initrd-liquorix"
+    lsinitramfs "$OVERLAY/casper/initrd-liquorix" > "$WORK/initrd-liquorix-list"
+    grep -x 'scripts/casper' "$WORK/initrd-liquorix-list" >/dev/null || { echo "Initrd do Liquorix sem casper." >&2; exit 1; }
+    rm "$FS/boot/zork-live-initrd-liquorix"
+elif [ "${INSTALL_LIQUORIX:-auto}" = 1 ]; then
+    echo "Liquorix solicitado, mas o kernel não está no sistema construído." >&2
+    exit 1
+fi
 lsinitramfs "$OVERLAY/casper/initrd" > "$WORK/initrd-list"
 grep -x 'scripts/casper' "$WORK/initrd-list" >/dev/null || { echo "Initramfs sem casper." >&2; exit 1; }
 unmkinitramfs "$OVERLAY/casper/initrd" "$WORK/initrd-inspect"
@@ -148,7 +193,7 @@ rm -rf "$FS/var/lib/apt/lists/"* "$FS/zork"
 for p in run sys proc dev; do umount -R "$FS/$p"; done
 
 echo "==> Compactando o sistema ZORK"
-mksquashfs "$FS" "$OVERLAY/casper/filesystem.squashfs" -noappend -comp xz -Xbcj x86 -b 1M -processors "${SQUASH_JOBS:-4}"
+mksquashfs "$FS" "$OVERLAY/casper/filesystem.squashfs" -noappend -comp xz -Xbcj x86 -b 1M -processors "${SQUASH_JOBS:-1}"
 install -m644 "$ROOT/branding/grub/grub.cfg" "$OVERLAY/boot/grub/grub.cfg"
 install -m644 "$ROOT/branding/grub/loopback.cfg" "$OVERLAY/boot/grub/loopback.cfg"
 install -m644 "$ROOT/branding/grub/theme.txt" "$OVERLAY/boot/grub/theme/zork/theme.txt"

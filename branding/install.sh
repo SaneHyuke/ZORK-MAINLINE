@@ -41,6 +41,7 @@ widgetStyle=Breeze
 CONFIG
 done
 install -Dm755 "$src/apply-wallpaper.sh" "$R/usr/lib/zork/apply-wallpaper"
+install -Dm755 "$src/liquorix-grub-fix.sh" "$R/usr/lib/zork/liquorix-grub-fix.sh"
 cat > "$R/etc/xdg/autostart/zork-wallpaper.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
@@ -58,6 +59,61 @@ sed -i 's/^branding: .*/branding: zork-mainline/' "$R/etc/calamares/settings.con
 test "$(grep -c '^branding: zork-mainline$' "$R/etc/calamares/settings.conf")" -eq 1
 sed -i 's/showSupportUrl:.*true/showSupportUrl: false/; s/showKnownIssuesUrl:.*true/showKnownIssuesUrl: false/; s/showReleaseNotesUrl:.*true/showReleaseNotesUrl: false/; /showDonateUrl:/d' "$R/etc/calamares/modules/welcome.conf"
 sed -i 's/kubuntu_boot/zork_boot/g; s/kubuntu_2610/zork_2610/g' "$R/etc/calamares/modules/partition.conf"
+# After Calamares installs the bootloader, make the Liquorix kernel (when
+# present in the target /boot) the GRUB default of the installed system.
+install -d "$R/etc/calamares/modules"
+cat > "$R/etc/calamares/modules/shellprocess_zork_liquorix_grub.conf" <<'CONFIG'
+---
+dontChroot: false
+timeout: 300
+script:
+    - "/usr/lib/zork/liquorix-grub-fix.sh"
+CONFIG
+python3 - "$R/etc/calamares/settings.conf" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text().splitlines(keepends=True)
+
+bootloader = [
+    i for i, line in enumerate(lines)
+    if re.match(r"^\s*-\s*bootloader\s*$", line.rstrip("\n"))
+]
+if not bootloader:
+    sys.exit(0)
+
+text = "".join(lines)
+instance = [
+    "- id: zork_liquorix_grub\n",
+    "  module: shellprocess\n",
+    "  config: shellprocess_zork_liquorix_grub.conf\n",
+]
+if "zork_liquorix_grub" not in text:
+    index = next(
+        (i for i, line in enumerate(lines) if re.match(r"^instances:\s*$", line.rstrip("\n"))),
+        None,
+    )
+    if index is None:
+        index = next(
+            i for i, line in enumerate(lines) if re.match(r"^sequence:\s*$", line.rstrip("\n"))
+        )
+        lines[index:index] = ["instances:\n", *instance, "\n"]
+    else:
+        lines[index + 1:index + 1] = instance
+
+if "shellprocess@zork_liquorix_grub" not in "".join(lines):
+    updated = []
+    for line in lines:
+        updated.append(line)
+        match = re.match(r"^(\s*)-\s*bootloader\s*$", line.rstrip("\n"))
+        if match:
+            updated.append(f"{match.group(1)}- shellprocess@zork_liquorix_grub\n")
+    lines = updated
+
+path.write_text("".join(lines))
+PY
 install -Dm644 "$src/zork-installer.desktop" "$R/usr/share/applications/zork-installer.desktop"
 install -Dm644 "$src/zork-installer.desktop" "$R/usr/share/applications/kubuntu-calamares.desktop"
 install -Dm644 "$art/icon.png" "$R/usr/share/icons/hicolor/128x128/apps/zork-mainline.png"

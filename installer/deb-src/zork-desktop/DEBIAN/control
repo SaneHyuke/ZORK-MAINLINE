@@ -6,7 +6,7 @@ Architecture: all
 Version: 26.10.0
 Depends: zork-minimal,
   kubuntu-desktop,
-  spectacle,
+  kde-spectacle,
   plasma-pa
 Description: ZORK-MAINLINE full desktop
  Complete ZORK-MAINLINE desktop:

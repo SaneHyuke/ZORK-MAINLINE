@@ -2,7 +2,7 @@
 
 | Arquivo | Gatilho | O que faz |
 |---|---|---|
-| `build-iso.yml` | manual / tag `zork-*` | Compila o ISO completo e anexa em release |
+| `build-iso.yml` | manual / tag `zork-*` | Baixa o Liquorix, compila o sistema com chroot e anexa a ISO com Liquorix instalado como kernel padrão do sistema instalado |
 | `publish-iso-gofile.yml` | manual | Baixa um artifact ISO já pronto, sobe para o Gofile e atualiza a release com o link |
 | `ppa-publish.yml` | manual / tag `zork-*` | Baixa o kernel Liquorix, compila os metapacotes e publica os `.deb` na Release |
 | `auto-release.yml` | tag `zork-*` | Cria a release automaticamente |
@@ -23,7 +23,9 @@ dev push → main → tag zork-26.10.0
 
 - `ZORK_VERSION` — versão do ISO (default `26.10.0`)
 - `UBUNTU_VERSION` — `26.10` ("Stonking")
-- `LIQUORIX_VERSION` — `7.3-17ubuntu1~stonking` (repositório `liquorix.net/ubuntu`)
+- `LIQUORIX_VERSION` — `7.3-17ubuntu1~stonking` (repositório `liquorix.net/ubuntu`); usado tanto no build da ISO quanto na publicação dos `.deb`
+
+A ISO instala o kernel Liquorix no sistema destinado ao disco. O kernel da sessão live continua sendo o Ubuntu generic fornecido pela ISO base.
 
 ## Automação de site
 

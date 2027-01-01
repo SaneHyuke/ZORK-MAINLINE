@@ -21,6 +21,8 @@ on:
       - 'branding/**'
       - 'build/zork-*.sh'
       - 'installer/**'
+      - 'kernel/**'
+      - 'ppa/**'
       - 'scripts/update-iso-checksums.py'
       - 'scripts/upload-gofile.sh'
       - 'tests/**'
@@ -63,9 +65,28 @@ jobs:
           for script in branding/*.sh installer/build-debs.sh; do bash -n "$script"; done
           python3 -m unittest discover -s tests -v
 
-      - name: Build ZORK desktop ISO
+      - name: Download Liquorix kernel packages
+        env:
+          LIQUORIX_VERSION: ${{ vars.LIQUORIX_VERSION || '7.3-17ubuntu1~stonking' }}
         run: |
-          ./build/zork-remaster.sh build/dist
+          mkdir -p build/kernel
+          pool="https://liquorix.net/ubuntu/pool/main/l/linux-liquorix"
+          for pkg in \
+            linux-image-liquorix-amd64 \
+            linux-headers-liquorix-amd64 \
+            linux-image-7.3.11-1-liquorix-amd64 \
+            linux-headers-7.3.11-1-liquorix-amd64; do
+            curl -fL --retry 3 -o "build/kernel/${pkg}.deb" \
+              "${pool}/${pkg}_${LIQUORIX_VERSION}_amd64.deb"
+            test "$(dpkg-deb -f "build/kernel/${pkg}.deb" Package)" = "$pkg"
+          done
+          ls -lh build/kernel/
+
+      - name: Build ZORK desktop ISO with Liquorix for installed system
+        env:
+          SQUASH_JOBS: '4'
+        run: |
+          sudo env INSTALL_LIQUORIX=1 SQUASH_JOBS="$SQUASH_JOBS" ./build/zork-builder.sh build/dist
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
@@ -133,7 +154,8 @@ jobs:
             ## ZORK-MAINLINE — ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || 'zork-26.10.0' }}
 
             - **Base**: Ubuntu 26.10 "Stonking"
-            - **Kernel live**: Ubuntu generic
+            - **Kernel live**: Liquorix `7.3.11-1` (padrão no pendrive, com fallback genérico)
+            - **Kernel do sistema instalado**: Liquorix `7.3.11-1` (padrão)
             - **Desktop**: KDE Plasma (Ubuntu 26.10 KDE edition)
             - **Installer**: Calamares, com tema ZORK-MAINLINE
             - **Visual**: GRUB, Plymouth, Plasma, SDDM e Calamares com tema ZORK
