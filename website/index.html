@@ -2,180 +2,114 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ZORK-MAINLINE — Ubuntu 26.10 + Liquorix 7.3 + KDE 6.8</title>
-  <meta name="description"
-        content="ZORK-MAINLINE: distribuição Linux otimizada baseada em Ubuntu 26.10 (Stonking), kernel Liquorix 7.3 e KDE Plasma 6.8, para desktop e jogos.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="ZORK-MAINLINE, desktop Linux baseado no Ubuntu 26.10 com KDE Plasma, Calamares e identidade visual própria.">
   <meta property="og:title" content="ZORK-MAINLINE">
-  <meta property="og:description" content="Ubuntu 26.10 + Liquorix 7.3 + KDE Plasma 6.8">
+  <meta property="og:description" content="Desktop Linux com KDE Plasma e identidade ZORK.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://zork-mainline.dev/">
-  <meta property="og:image" content="https://zork-mainline.dev/images/logo.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
-  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <meta property="og:url" content="https://sanehyuke.github.io/ZORK-MAINLINE/">
+  <meta property="og:image" content="https://sanehyuke.github.io/ZORK-MAINLINE/images/loading-scene.png">
+  <link rel="icon" type="image/svg+xml" href="images/logo.svg">
   <link rel="stylesheet" href="css/site.css">
-  <link rel="preconnect" href="https://fonts.gstatic.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700"
-        rel="stylesheet">
+  <title>ZORK-MAINLINE — Desktop Linux</title>
 </head>
 <body>
-
+<a class="skip-link" href="#main">Pular para o conteúdo</a>
 <header class="site-header">
-  <div class="container">
-    <a class="brand" href="index.html">
-      <img src="images/logo-installer.png" alt="ZORK" width="40" height="40">
-      <span class="brand-text">ZORK<span class="brand-sep">‑</span>MAINLINE</span>
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="ZORK-MAINLINE, início">
+      <img src="images/logo.svg" alt="" width="42" height="42">
+      <span>ZORK<span class="brand-accent">-</span>MAINLINE</span>
     </a>
-    <nav class="main-nav">
+    <nav class="main-nav" aria-label="Navegação principal">
       <a href="#features">Recursos</a>
       <a href="#download">Download</a>
-      <a href="#changelog">Changelog</a>
-      <a href="#repo">Código</a>
+      <a href="#releases">Releases</a>
+      <a href="#code">Código</a>
     </nav>
   </div>
 </header>
-
-<main>
-
+<main id="main">
   <section class="hero">
-    <div class="container">
-      <img class="hero-logo" src="images/logo.png"
-           alt="ZORK-MAINLINE" width="240" height="240">
-      <h1>ZORK‑MAINLINE</h1>
-      <p class="tagline">
-        Ubuntu&nbsp;26.10 <span class="codename">Stonking</span>
-        &middot;
-        Liquorix&nbsp;7.3
-        &middot;
-        KDE&nbsp;Plasma&nbsp;6.8
-      </p>
-      <p class="hero-sub">
-        Distribuição otimizada para desktop KDE e jogos,
-        com kernel de baixa latência e ambiente Plasma 6.8.
-      </p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#download">Baixar ISO</a>
-        <a class="btn btn-ghost" href="#features">Ver recursos</a>
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="status-dot"></span> Desktop Linux</span>
+        <h1>ZORK<span class="brand-accent">-</span>MAINLINE</h1>
+        <p class="hero-description">Ubuntu 26.10 com KDE Plasma, Calamares e uma identidade visual própria do boot ao desktop.</p>
+        <p class="release-badge">Release <strong data-release="tag">zork-26.10.2</strong></p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#download">Obter ISO</a>
+          <a class="btn btn-ghost" href="#features">Explorar recursos</a>
+        </div>
       </div>
+      <figure class="hero-art">
+        <img src="images/loading-scene.png" alt="Ilustração da tela de carregamento ZORK com uma cidade costeira ao pôr do sol" width="1600" height="900">
+        <figcaption><span>Identidade visual</span><span>Carregamento ZORK</span></figcaption>
+      </figure>
     </div>
   </section>
 
-  <section id="features" class="features">
+  <section id="features" class="section">
     <div class="container">
-      <h2>Por que ZORK‑MAINLINE?</h2>
+      <p class="eyebrow">O sistema</p>
+      <h2>Recursos do ZORK</h2>
       <div class="feature-grid">
-
-        <article class="feature">
-          <div class="feature-icon">🐧</div>
-          <h3>Ubuntu 26.10 &ldquo;Stonking&rdquo;</h3>
-          <p>Base estável e atual, com APT, snap e toda a
-             compatibilidade de pacotes do ecossistema Ubuntu.</p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">⚡</div>
-          <h3>Liquorix 7.3</h3>
-          <p>Kernel de baixa latência (SCHED_FLEX + EEVDF)
-             otimizado para jogos e áudio em tempo real.</p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">🎨</div>
-          <h3>KDE Plasma 6.8</h3>
-          <p>Desktop moderno em Wayland, com KWin,
-             Powerdevil e paleta Breeze Dark por padrão.</p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">🚀</div>
-          <h3>Otimizações ZORK</h3>
-          <p>Perfis <code>tuned</code>, governadores de CPU,
-             sysctls de rede e I/O calibrados para desktop e jogos.</p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">🔧</div>
-          <h3>Instalador ZORK</h3>
-          <p>Subiquity com branding ZORK: logo, tema e
-             configuração de idioma e fuso por padrão.</p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">🌐</div>
-          <h3>Site oficial</h3>
-          <p>Este site, publicado via GitHub Pages a partir
-             do repositório <a href="#repo">ZORK-MAINLINE</a>.</p>
-        </article>
-
+        <article class="feature"><span class="feature-number">01</span><h3>Base Ubuntu 26.10</h3><p>Base da edição KDE do Ubuntu, com os repositórios e ferramentas de gerenciamento de pacotes.</p></article>
+        <article class="feature"><span class="feature-number">02</span><h3>KDE Plasma</h3><p>Desktop Plasma com KWin, SDDM e configurações visuais ZORK-MAINLINE.</p></article>
+        <article class="feature"><span class="feature-number">03</span><h3>Calamares</h3><p>Instalador gráfico com identidade ZORK e opções de particionamento.</p></article>
+        <article class="feature"><span class="feature-number">04</span><h3>Inicialização</h3><p>Menu GRUB personalizado, tela Plymouth animada e opção de diagnóstico ACPI.</p></article>
       </div>
     </div>
   </section>
 
-  <section id="download" class="download">
+  <section id="download" class="section section-tinted">
     <div class="container">
-      <h2>Download</h2>
-      <table class="dl-table">
-        <thead>
-          <tr><th>Arquivo</th><th>Arquitetura</th><th>Tamanho</th><th></th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>zork-26.10-desktop-amd64.iso</code></td>
-            <td>AMD64</td>
-            <td>~6.7&nbsp;GB</td>
-            <td><a class="btn btn-primary btn-sm"
-                   href="__ISO_DOWNLOAD_URL__">Download</a></td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="dl-note">
-       Checksums SHA‑256 disponíveis no arquivo
-        <code>SHA256SUMS</code> da mesma release.
-      </p>
+      <p class="eyebrow">Instalação</p>
+      <h2>Baixar ZORK-MAINLINE</h2>
+      <div class="download-panel">
+        <div>
+          <h3>ISO Desktop AMD64</h3>
+          <p>Release <strong data-release="tag">zork-26.10.2</strong> · Para PCs x86-64 e máquinas virtuais.</p>
+          <code>zork-26.10-desktop-amd64.iso</code>
+        </div>
+        <div class="download-actions">
+          <a class="btn btn-primary" data-release="iso" href="https://gofile.io/d/8enHC4XO">Baixar ISO</a>
+          <a class="btn btn-ghost" data-release="sha" href="https://github.com/SaneHyuke/ZORK-MAINLINE/releases/download/zork-26.10.2/SHA256SUMS">SHA256SUMS</a>
+          <a class="text-link" data-release="release" href="https://github.com/SaneHyuke/ZORK-MAINLINE/releases/tag/zork-26.10.2">Ver release</a>
+        </div>
+      </div>
+      <p class="note">Após baixar, coloque a ISO e o arquivo SHA256SUMS na mesma pasta e execute <code>sha256sum -c SHA256SUMS</code>.</p>
     </div>
   </section>
 
-  <section id="changelog" class="changelog">
+  <section id="releases" class="section">
     <div class="container">
-      <h2>Changelog</h2>
-      <ul class="changelog-list">
-        <li>
-          <span class="cl-version">26.10.0</span>
-          <span class="cl-date">30/12/2026</span>
-          <p>Release inicial: Ubuntu 26.10 Stonking +
-             Liquorix 7.3 + KDE Plasma 6.8 + otimizações ZORK.</p>
-        </li>
-      </ul>
+      <p class="eyebrow">Versões</p>
+      <h2>Releases e novidades</h2>
+      <p>Consulte as notas de cada versão e os arquivos publicados no GitHub.</p>
+      <a class="btn btn-ghost" href="https://github.com/SaneHyuke/ZORK-MAINLINE/releases">Todas as releases</a>
     </div>
   </section>
 
-  <section id="repo" class="repo">
+  <section id="code" class="section section-tinted">
     <div class="container">
-      <h2>Código &amp; Releases</h2>
-      <p>
-        ZORK‑MAINLINE é open source (MIT).
-        O ISO, o site e os pacotes são construídos
-        automaticamente pelos <a
-        href="https://github.com/SaneHyuke/ZORK-MAINLINE/tree/main/.github/workflows"
-        >workflows do GitHub Actions</a>.
-      </p>
-      <ul>
-        <li><a href="https://github.com/SaneHyuke/ZORK-MAINLINE">Repositório</a></li>
-        <li><a href="https://github.com/SaneHyuke/ZORK-MAINLINE/releases">Releases</a></li>
-        <li><a href="https://github.com/SaneHyuke/ZORK-MAINLINE/actions">Actions</a></li>
-      </ul>
+      <p class="eyebrow">Projeto aberto</p>
+      <h2>Código e builds</h2>
+      <p>Explore os scripts de construção, temas e execuções de CI do projeto.</p>
+      <div class="hero-actions">
+        <a class="btn btn-ghost" href="https://github.com/SaneHyuke/ZORK-MAINLINE">Repositório</a>
+        <a class="btn btn-ghost" href="https://github.com/SaneHyuke/ZORK-MAINLINE/actions">GitHub Actions</a>
+      </div>
     </div>
   </section>
-
 </main>
-
 <footer class="site-footer">
-  <div class="container">
-    <p>&copy; 2026 ZORK‑MAINLINE &middot;
-       <a href="license.html">MIT</a> &middot;
-       Não afiliada à Canonical ou à KDE.</p>
+  <div class="container footer-inner">
+    <span>© ZORK-MAINLINE</span>
+    <a href="license.html">Licenças</a>
+    <span>Projeto independente da Canonical e da KDE.</span>
   </div>
 </footer>
-
 </body>
 </html>

@@ -29,7 +29,7 @@ on:
 
 permissions:
   contents: write
-  actions: read
+  actions: write
 
 concurrency:
   group: release-gofile-${{ inputs.release_tag }}
@@ -129,7 +129,7 @@ jobs:
             - **Download ISO**: ${{ steps.gofile.outputs.url }}
 
             O ISO é hospedado no Gofile (GitHub Releases limita assets a 2 GB).
-            Os pacotes `.deb` e o arquivo `SHA256SUMS` ficam anexados nesta release.
+            O arquivo `SHA256SUMS` fica anexado nesta release.
 
             Verifique o download:
             ```bash
@@ -138,3 +138,8 @@ jobs:
           files: release-assets/SHA256SUMS
           draft: false
           prerelease: ${{ contains(inputs.release_tag, '-rc') }}
+
+      - name: Refresh website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-website.yml --repo "$GITHUB_REPOSITORY" --ref main
