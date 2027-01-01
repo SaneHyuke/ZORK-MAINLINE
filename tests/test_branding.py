@@ -54,6 +54,13 @@ class BrandingTests(unittest.TestCase):
         self.assertLess(script.index('source: "/cdrom/casper/filesystem.squashfs"'),
                         script.index('source: "/cdrom/casper/zz-zork.squashfs"'))
 
+    def test_animated_loading_theme(self):
+        script = (ROOT / "branding/plymouth/zork-mainline.script").read_text()
+        self.assertIn('Image("loading-scene.png")', script)
+        self.assertIn('Image("loading-glint.png")', script)
+        self.assertIn("Plymouth.SetRefreshFunction(refresh)", script)
+        self.assertIn("Plymouth.SetDisplayPasswordFunction", script)
+
     def test_install_into_overlay(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "root"
@@ -66,7 +73,8 @@ class BrandingTests(unittest.TestCase):
             (root / "etc/calamares/modules/partition.conf").write_text("name: kubuntu_2610\n")
             art.mkdir()
             for name in ("logo.png", "icon.png", "welcome.png", "slide.png",
-                         "zork-wallpaper.png", "grub-background.png"):
+                         "zork-wallpaper.png", "grub-background.png", "loading-scene.png",
+                         "loading-glint.png", "prompt-panel.png"):
                 (art / name).write_bytes(b"art")
             env = dict(os.environ, ZORK_ROOT=str(root), ZORK_SOURCE=str(ROOT / "branding"),
                        ZORK_ART=str(art))
@@ -76,6 +84,8 @@ class BrandingTests(unittest.TestCase):
             self.assertIn("ZORK-MAINLINE", (root / "etc/os-release").read_text())
             self.assertTrue((root / "usr/share/grub/themes/zork/theme.txt").exists())
             self.assertTrue((root / "etc/alternatives/default.plymouth").is_symlink())
+            self.assertIn("ConditionKernelCommandLine=!boot=casper",
+                          (root / "etc/systemd/system/ldconfig.service.d/10-zork-live.conf").read_text())
 
     @unittest.skipUnless(shutil.which("rsvg-convert"), "rsvg-convert unavailable")
     def test_render(self):
@@ -84,7 +94,8 @@ class BrandingTests(unittest.TestCase):
             from PIL import Image
             for name, size in (("zork-wallpaper.png", (1920, 1080)),
                                ("grub-background.png", (1280, 800)),
-                               ("logo.png", (512, 512))):
+                               ("logo.png", (512, 512)), ("loading-scene.png", (1600, 900)),
+                               ("loading-glint.png", (72, 8))):
                 with Image.open(Path(tmp) / name) as image:
                     self.assertEqual(image.size, size)
 

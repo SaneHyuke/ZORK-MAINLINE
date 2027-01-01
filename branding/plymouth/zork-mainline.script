@@ -1,31 +1,56 @@
-Window.SetBackgroundTopColor(0.043, 0.071, 0.125);
-Window.SetBackgroundBottomColor(0.078, 0.122, 0.196);
-logo = Image("logo.png");
-scale = Math.Min(Window.GetWidth(), Window.GetHeight()) * 0.35 / logo.GetWidth();
-logo = logo.Scale(logo.GetWidth() * scale, logo.GetHeight() * scale);
-logo_sprite = Sprite(logo);
-logo_sprite.SetX(Window.GetWidth() / 2 - logo.GetWidth() / 2);
-logo_sprite.SetY(Window.GetHeight() / 2 - logo.GetHeight() / 2);
-message_sprite = Sprite();
-message_sprite.SetOpacity(0);
-fun display_message (text) {
-    image = Image.Text(text, 0.89, 0.91, 0.94);
-    message_sprite.SetImage(image);
-    message_sprite.SetX(Window.GetWidth() / 2 - image.GetWidth() / 2);
-    message_sprite.SetY(Window.GetHeight() * 0.78);
-    message_sprite.SetOpacity(1);
-}
-fun hide_message () { message_sprite.SetOpacity(0); }
-Plymouth.SetMessageFunction(display_message);
+# Original ZORK coastal loading illustration with an animated light sweep.
+Window.SetBackgroundTopColor(0.09, 0.06, 0.16);
+Window.SetBackgroundBottomColor(0.09, 0.06, 0.16);
+width = Window.GetWidth();
+height = Window.GetHeight();
+scene = Image("loading-scene.png");
+scene = scene.Scale(width, height);
+background = Sprite(scene);
+background.SetPosition(0, 0, 0);
 
-fun display_normal () {
-    logo_sprite.SetOpacity(1);
-    message_sprite.SetOpacity(0);
+glint = Image("loading-glint.png");
+glint = glint.Scale(Math.Max(1, width * 72 / 1600), Math.Max(1, height * 8 / 900));
+light = Sprite(glint);
+light.SetZ(1);
+frame = 0;
+fun refresh () {
+    frame = (frame + 1) % 120;
+    local.phase = frame / 119;
+    if (local.phase > 0.5) local.phase = 1 - local.phase;
+    local.phase = local.phase * 2;
+    light.SetX(width * 1190 / 1600 + local.phase * width * 253 / 1600);
+    light.SetY(height * 815 / 900);
 }
+Plymouth.SetRefreshFunction(refresh);
+
+panel_image = Image("prompt-panel.png");
+panel_image = panel_image.Scale(Math.Min(width, 600), Math.Min(height, 140));
+panel = Sprite(panel_image);
+panel.SetPosition((width - panel_image.GetWidth()) / 2,
+                  (height - panel_image.GetHeight()) / 2, 2);
+panel.SetOpacity(0);
+message = Sprite();
+message.SetZ(3);
+message.SetOpacity(0);
+fun show_text (text, prompt) {
+    local.image = Image.Text(text, 1, 0.94, 0.87);
+    message.SetImage(local.image);
+    message.SetPosition((width - local.image.GetWidth()) / 2,
+                        (height - local.image.GetHeight()) / 2, 3);
+    message.SetOpacity(1);
+    panel.SetOpacity(prompt);
+}
+fun display_message (text) { show_text(text, 1); }
+fun hide_message () { message.SetOpacity(0); panel.SetOpacity(0); }
+fun display_normal () { hide_message(); }
 fun display_password (prompt, bullets) {
     local.mask = "";
     for (local.i = 0; local.i < bullets; local.i++) local.mask += "*";
-    display_message(prompt + " " + local.mask);
+    show_text(prompt + " " + local.mask, 1);
 }
+fun display_question (prompt, entry) { show_text(prompt + " " + entry, 1); }
+Plymouth.SetDisplayMessageFunction(display_message);
+Plymouth.SetHideMessageFunction(hide_message);
 Plymouth.SetDisplayNormalFunction(display_normal);
 Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayQuestionFunction(display_question);

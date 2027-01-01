@@ -7,10 +7,13 @@ Distribuição desktop baseada no Ubuntu 26.10 Stonking, com KDE Plasma, Calamar
 - A base é a edição KDE do Ubuntu 26.10, que já fornece Plasma, SDDM e Calamares.
 - O menu GRUB oferece a sessão live, gráficos seguros, teste de compatibilidade ACPI e diagnóstico.
 - O tema inclui papel de parede, cores Plasma, tela de login, splash Plymouth e imagens do Calamares.
+- O Plymouth mostra uma ilustração original de cidade costeira ao pôr do sol, com um indicador de carregamento animado.
 - A sessão live inicia no Plasma e oferece o atalho **Instalar ZORK-MAINLINE**.
 - O Calamares mantém a sequência de instalação e particionamento da base KDE, com a marca ZORK.
 
 Erros `ACPI BIOS Error` podem vir das tabelas de firmware da máquina. O boot padrão mantém ACPI ativo. A opção de compatibilidade testa `acpi_osi=Linux` e a opção de diagnóstico mostra as mensagens do kernel. Uma correção definitiva depende do erro exato e do firmware. Consulte também `journalctl -b -k | grep -i acpi` após iniciar.
+
+Na sessão live, o serviço `ldconfig` preserva o cache de bibliotecas da base para evitar a demora na inicialização observada no teste. No sistema instalado, o serviço mantém o comportamento padrão. Pressione Esc durante o boot para ver as mensagens caso a inicialização demore.
 
 ## Gerar a ISO
 

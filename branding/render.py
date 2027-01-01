@@ -6,6 +6,7 @@ import subprocess
 from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+from loading_art import render_loading
 
 ROOT = Path(__file__).resolve().parent.parent
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans"
@@ -65,6 +66,7 @@ def main():
     logo(128).save(out / "icon.png")
     im.resize((800, 500), Image.Resampling.LANCZOS).save(out / "welcome.png")
     im.resize((1024, 576), Image.Resampling.LANCZOS).save(out / "slide.png")
+    render_loading(out)
 
 if __name__ == "__main__":
     main()

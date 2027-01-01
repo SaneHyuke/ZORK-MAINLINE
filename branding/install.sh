@@ -105,6 +105,8 @@ CONFIG
 
 install -d "$R/usr/share/plymouth/themes/zork-mainline" "$R/etc/default/grub.d" "$R/usr/share/grub/themes/zork"
 install -m644 "$src/plymouth/"* "$art/logo.png" "$R/usr/share/plymouth/themes/zork-mainline/"
+install -m644 "$art/loading-scene.png" "$art/loading-glint.png" "$art/prompt-panel.png" "$R/usr/share/plymouth/themes/zork-mainline/"
+install -Dm644 "$src/ldconfig-live.conf" "$R/etc/systemd/system/ldconfig.service.d/10-zork-live.conf"
 if [ -z "$R" ]; then
     update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/zork-mainline/zork-mainline.plymouth 200
     update-alternatives --set default.plymouth /usr/share/plymouth/themes/zork-mainline/zork-mainline.plymouth

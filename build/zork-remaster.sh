@@ -64,7 +64,8 @@ mksquashfs "$R" "$WORK/overlay/casper/zz-zork.squashfs" -noappend -all-root \
 echo "==> Aplicando a tela de inicialização ZORK ao initramfs"
 INIT="$WORK/initrd-overlay"
 mkdir -p "$INIT/usr/share/plymouth/themes/zork-mainline" "$INIT/usr/lib/x86_64-linux-gnu/plymouth"
-cp "$ROOT/branding/plymouth/"* "$WORK/art/logo.png" "$INIT/usr/share/plymouth/themes/zork-mainline/"
+cp "$ROOT/branding/plymouth/"* "$WORK/art/logo.png" "$WORK/art/loading-scene.png" \
+    "$WORK/art/loading-glint.png" "$WORK/art/prompt-panel.png" "$INIT/usr/share/plymouth/themes/zork-mainline/"
 ln -sfn zork-mainline/zork-mainline.plymouth "$INIT/usr/share/plymouth/themes/default.plymouth"
 unsquashfs -cat "$WORK/base.squashfs" usr/lib/x86_64-linux-gnu/plymouth/script.so \
     > "$INIT/usr/lib/x86_64-linux-gnu/plymouth/script.so"
