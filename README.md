@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/logo.svg" width="180" alt="ZORK-MAINLINE logo">
+</p>
+
 # ZORK-MAINLINE
 
 Distribuição desktop baseada no Ubuntu 26.10 Stonking, com KDE Plasma, Calamares e identidade visual ZORK-MAINLINE.
