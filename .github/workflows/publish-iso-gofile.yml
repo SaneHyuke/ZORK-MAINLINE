@@ -123,7 +123,8 @@ jobs:
             ## ZORK-MAINLINE — ${{ inputs.release_tag }}
 
             - **Base**: Ubuntu 26.10 "Stonking"
-            - **Kernel live**: Ubuntu generic
+            - **Kernel live**: Liquorix `7.3.11-1` (padrão no pendrive, com fallback genérico)
+            - **Kernel do sistema instalado**: Liquorix `7.3.11-1` (padrão)
             - **Desktop**: KDE Plasma
             - **Carregamento**: tema ZORK com indicador animado
             - **Download ISO**: ${{ steps.gofile.outputs.url }}
