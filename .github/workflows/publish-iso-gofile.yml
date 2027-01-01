@@ -15,13 +15,13 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: "Run ID do build-iso que gerou o artifact da ISO"
-        required: true
-        default: "52895306267"
+        description: "Run ID do build-iso (vazio seleciona a última execução bem-sucedida)"
+        required: false
+        default: ""
       artifact_name:
-        description: "Nome do artifact da ISO"
-        required: true
-        default: "zork-iso-26.10.0"
+        description: "Nome do artifact da ISO (vazio detecta automaticamente)"
+        required: false
+        default: ""
       release_tag:
         description: "Tag da GitHub Release para atualizar/criar"
         required: true
@@ -38,7 +38,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,16 +46,53 @@ jobs:
       - name: Check runner disk space
         run: df -h
 
+      - name: Resolve ISO artifact
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.source_run_id }}
+          REQUESTED_ARTIFACT: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_RUN" ]; then
+            [[ "$REQUESTED_RUN" =~ ^[0-9]+$ ]] || { echo 'Run ID inválido' >&2; exit 1; }
+            runs="$REQUESTED_RUN"
+          else
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-iso.yml/runs?branch=main&status=success&per_page=50" --jq '.workflow_runs[].id')"
+          fi
+          for run in $runs; do
+            result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion')"
+            [ "$result" = success ] || continue
+            artifacts="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false and (.name | startswith("zork-iso-"))) | .name')"
+            if [ -n "$REQUESTED_ARTIFACT" ]; then
+              artifacts="$(printf '%s\n' "$artifacts" | grep -Fx -- "$REQUESTED_ARTIFACT" || true)"
+            fi
+            [ -n "$artifacts" ] || continue
+            if [ "$(printf '%s\n' "$artifacts" | wc -l)" -ne 1 ]; then
+              echo 'Mais de um artifact encontrado. Informe artifact_name.' >&2
+              exit 1
+            fi
+            echo "run_id=$run" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=$artifacts" >> "$GITHUB_OUTPUT"
+            echo "ISO selecionada da execução $run: $artifacts"
+            exit 0
+          done
+          echo 'Nenhum artifact de ISO disponível para a execução solicitada.' >&2
+          exit 1
+
       - name: Download ISO artifact
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name }}
+          name: ${{ steps.source.outputs.artifact_name }}
           path: release-assets
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ steps.source.outputs.run_id }}
           github-token: ${{ github.token }}
 
-      - name: List downloaded assets
-        run: ls -lh release-assets/
+      - name: Verify ISO checksum
+        run: |
+          cd release-assets
+          ls -lh
+          sha256sum -c SHA256SUMS
 
       - name: Upload ISO to Gofile
         id: gofile
@@ -86,10 +123,10 @@ jobs:
             ## ZORK-MAINLINE — ${{ inputs.release_tag }}
 
             - **Base**: Ubuntu 26.10 "Stonking"
-            - **Kernel**: Liquorix 7.3-17ubuntu1~stonking
-            - **Desktop**: KDE Plasma 6.8
-            - **Optimizations**: tuned profiles, CPU governor, sysctls, KWin effects
-            - **Download ISO (6,7 GB)**: ${{ steps.gofile.outputs.url }}
+            - **Kernel live**: Ubuntu generic
+            - **Desktop**: KDE Plasma
+            - **Carregamento**: tema ZORK com indicador animado
+            - **Download ISO**: ${{ steps.gofile.outputs.url }}
 
             O ISO é hospedado no Gofile (GitHub Releases limita assets a 2 GB).
             Os pacotes `.deb` e o arquivo `SHA256SUMS` ficam anexados nesta release.
